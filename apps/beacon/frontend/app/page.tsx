@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import EmergencyButton from '@/components/EmergencyButton';
 import ContactsList from '@/components/ContactsList';
 import EmergencyCountdown from '@/components/EmergencyCountdown';
@@ -67,9 +67,13 @@ export default function HomePage() {
     setContacts([]);
   }
 
-  const showToast = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
+  // useCallback with an empty dependency array = this function is created once and
+  // keeps the same identity for the life of the component. `setToast` comes from
+  // useState, which React guarantees is stable, so there is nothing to depend on.
+  // We need this so that handleCountdownComplete (below) can itself be stable.
+  const showToast = useCallback((message: string, type: 'success' | 'error' | 'info' = 'info') => {
     setToast({ message, type });
-  };
+  }, []);
 
   const handleEmergencyTrigger = async () => {
     if (contacts.length === 0) {
@@ -80,7 +84,16 @@ export default function HomePage() {
     setShowCountdown(true);
   };
 
-  const handleCountdownComplete = async () => {
+  // Why useCallback here: EmergencyCountdown passes this function into a useEffect
+  // dependency array. Without useCallback, a brand new function object is created on
+  // every single render of this page, React sees "the dependency changed", and the
+  // countdown's effect re-runs - which can fire the emergency alert twice (two DB
+  // sessions, two SMS to every contact). Memoizing it means the identity only changes
+  // when something it actually reads changes.
+  // Deps: createEmergencySession is already memoized inside useEmergencySession, and
+  // setShowCountdown is a useState setter (stable), so neither needs listing beyond
+  // the one reference. contacts/location are the real inputs.
+  const handleCountdownComplete = useCallback(async () => {
     try {
       const session = await createEmergencySession(contacts, location);
       console.log('Emergency session created:', session);
@@ -91,7 +104,7 @@ export default function HomePage() {
       showToast('Failed to send emergency alerts. Please try again.', 'error');
       setShowCountdown(false);
     }
-  };
+  }, [createEmergencySession, contacts, location, showToast]);
 
   const handleCountdownCancel = () => {
     setShowCountdown(false);

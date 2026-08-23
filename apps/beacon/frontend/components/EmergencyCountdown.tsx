@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
 import { EmergencyContact } from '@/types';
@@ -21,19 +21,34 @@ export default function EmergencyCountdown({
   const [timeLeft, setTimeLeft] = useState(countdownSeconds);
   const [isCompleted, setIsCompleted] = useState(false);
 
+  // Ref vs state, and why it matters here:
+  // `setIsCompleted(true)` does NOT change `isCompleted` immediately - React queues the
+  // update and applies it on the next render. So if this effect runs again before that
+  // render lands, `isCompleted` is still `false` and the guard lets a SECOND
+  // onComplete() through - meaning a second emergency session and duplicate SMS.
+  // A ref is a plain mutable box: `hasFiredRef.current = true` takes effect on the very
+  // next line, with no render in between. That makes it a guard that cannot lose the
+  // race. `isCompleted` is kept as-is so existing behaviour is unchanged.
+  const hasFiredRef = useRef(false);
+
   useEffect(() => {
     if (timeLeft > 0) {
       const timer = setTimeout(() => {
         setTimeLeft(timeLeft - 1);
       }, 1000);
       return () => clearTimeout(timer);
-    } else if (timeLeft === 0 && !isCompleted) {
+    } else if (timeLeft === 0 && !hasFiredRef.current) {
+      // Flip the ref BEFORE calling onComplete, so any re-entry is already blocked.
+      hasFiredRef.current = true;
       setIsCompleted(true);
       onComplete();
     }
   }, [timeLeft, isCompleted, onComplete]);
 
   const handleCancel = () => {
+    // Same guard on the cancel path: once the user cancels, the countdown must never
+    // go on to fire onComplete, even if a re-render slips in before state updates.
+    hasFiredRef.current = true;
     setTimeLeft(0);
     setIsCompleted(true);
     onCancel();

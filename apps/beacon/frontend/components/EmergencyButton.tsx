@@ -1,4 +1,5 @@
 'use client';
+// Presentational emergency button — renders the red alert button and calls onTrigger on tap; all location, countdown, and alert logic lives in the parent.
 
 import { useState } from 'react';
 import { Button } from './ui/Button';
