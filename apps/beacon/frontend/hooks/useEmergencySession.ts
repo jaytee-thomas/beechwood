@@ -2,62 +2,58 @@
 
 import { useState, useCallback } from 'react';
 import { EmergencySession, EmergencyContact, Location } from '@/types';
-import { createEmergencySession as createSession, resolveSession as resolveSessionDb, cancelSession as cancelSessionDb } from '@/lib/emergency';
+import {
+  createEmergencySession as createSession,
+  resolveSession as resolveSessionDb,
+  cancelSession as cancelSessionDb,
+  getActiveSession,
+} from '@/lib/emergency';
 
 export function useEmergencySession() {
   const [activeSession, setActiveSession] = useState<EmergencySession | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+
+  // Called once, after auth resolves — not automatic on mount, since this
+  // hook doesn't know whether the user is signed in yet. page.tsx calls it
+  // alongside loadContacts().
+  const checkActiveSession = useCallback(async () => {
+    try {
+      const session = await getActiveSession();
+      setActiveSession(session);
+    } catch (error) {
+      console.error('Failed to check for an existing active session:', error);
+    }
+  }, []);
 
   const createEmergencySession = useCallback(async (
     contacts: EmergencyContact[],
     location: Location | null
   ): Promise<EmergencySession> => {
     setIsLoading(true);
-
     try {
       const session = await createSession(contacts, location);
       setActiveSession(session);
-      setIsLoading(false);
       return session;
-    } catch (error) {
+    } finally {
       setIsLoading(false);
-      throw error;
     }
   }, []);
 
   const resolveSession = useCallback(async (sessionId: string, notes?: string) => {
-    if (activeSession && activeSession.id === sessionId) {
-      await resolveSessionDb(sessionId, notes);
-      
-      const updatedSession: EmergencySession = {
-        ...activeSession,
-        status: 'resolved',
-        resolvedAt: new Date(),
-        notes,
-      };
-      
-      setActiveSession(updatedSession);
-    }
-  }, [activeSession]);
+    await resolveSessionDb(sessionId, notes);
+    setActiveSession((prev) => (prev && prev.id === sessionId ? null : prev));
+  }, []);
 
   const cancelSession = useCallback(async (sessionId: string) => {
-    if (activeSession && activeSession.id === sessionId) {
-      await cancelSessionDb(sessionId);
-      
-      const updatedSession: EmergencySession = {
-        ...activeSession,
-        status: 'cancelled',
-        resolvedAt: new Date(),
-      };
-      
-      setActiveSession(updatedSession);
-    }
-  }, [activeSession]);
+    await cancelSessionDb(sessionId);
+    setActiveSession((prev) => (prev && prev.id === sessionId ? null : prev));
+  }, []);
 
   return {
     activeSession,
     isActive: activeSession?.status === 'active',
     isLoading,
+    checkActiveSession,
     createEmergencySession,
     resolveSession,
     cancelSession,
