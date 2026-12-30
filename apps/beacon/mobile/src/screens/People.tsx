@@ -1,0 +1,94 @@
+import { useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { MAX_PEOPLE, TEST_TEXT, checkPerson, showPhone, type Person } from '../alert';
+import { openText } from '../phone';
+import { amber, font, forest, paper, useTheme } from '../theme';
+import { Button, Initial, LinkButton, Panel, Title, Words } from '../ui';
+
+type Draft = { id: string | null; name: string; phone: string };
+
+export function People({ people, onSave, onBack }: { people: Person[]; onSave: (people: Person[]) => Promise<boolean>; onBack: () => void }) {
+  const t = useTheme();
+  const edge = useSafeAreaInsets();
+  const [draft, setDraft] = useState<Draft | null>(people.length ? null : { id: null, name: '', phone: '' });
+  const [problem, setProblem] = useState('');
+  const input = [styles.input, { color: t.ink, borderColor: t.outline, backgroundColor: t.ground }];
+
+  const store = async (next: Person[]) => {
+    if (await onSave(next)) {
+      setDraft(null);
+      setProblem('');
+    } else setProblem("Your phone couldn't save that. Free up some space and try again.");
+  };
+
+  const save = () => {
+    if (!draft) return;
+    const checked = checkPerson(draft, people.filter((p) => p.id !== draft.id));
+    if (!checked.ok) return setProblem(checked.problem);
+    const person = { id: draft.id ?? String(Date.now()), name: checked.name, phone: checked.phone };
+    store(draft.id ? people.map((p) => (p.id === draft.id ? person : p)) : [...people, person]);
+  };
+
+  const test = async () => {
+    if ((await openText(people, TEST_TEXT)) === 'unavailable') setProblem("This device can't send texts.");
+  };
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.page, { paddingTop: edge.top + 8, paddingBottom: edge.bottom + 16 }]}>
+        <View style={{ alignSelf: 'flex-start', paddingHorizontal: 8 }}><LinkButton label="Back" onPress={onBack} /></View>
+        <View style={{ paddingHorizontal: 8, gap: 8 }}>
+          <Title>Your people</Title>
+          <Words style={{ color: t.muted }}>Pick up to {MAX_PEOPLE} people who will answer.</Words>
+        </View>
+        {people.length > 0 && (
+          <Panel style={{ paddingVertical: 4 }}>
+            {people.map((p, i) => (
+              <View key={p.id} style={[styles.person, i > 0 && { borderTopWidth: 1, borderColor: t.ring }]}>
+                <Initial name={p.name} />
+                <View style={{ flex: 1 }}>
+                  <Words numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 19 }}>{p.name}</Words>
+                  <Words style={{ color: t.muted, fontSize: 16 }}>{showPhone(p.phone)}</Words>
+                </View>
+                <LinkButton label="Edit" name={`Edit ${p.name}`} onPress={() => { setProblem(''); setDraft({ id: p.id, name: p.name, phone: showPhone(p.phone) }); }} />
+              </View>
+            ))}
+          </Panel>
+        )}
+        {draft ? (
+          <Panel style={{ gap: 10 }}>
+            <Words style={{ fontFamily: font.bold }}>Name</Words>
+            <TextInput accessibilityLabel="Name" value={draft.name} onChangeText={(name) => setDraft({ ...draft, name })} autoCapitalize="words" autoCorrect={false} maxLength={30} style={input} />
+            <Words style={{ fontFamily: font.bold }}>Phone number</Words>
+            <TextInput accessibilityLabel="Phone number" value={draft.phone} onChangeText={(phone) => setDraft({ ...draft, phone })} keyboardType="phone-pad" maxLength={24} style={input} />
+            {!!problem && <Words accessibilityLiveRegion="assertive" style={{ color: t.problem }}>{problem}</Words>}
+            <Button label="Save" color={amber} ink={forest} onPress={save} />
+            {draft.id && <Button label="Remove" height={48} outline={t.outline} onPress={() => store(people.filter((p) => p.id !== draft.id))} />}
+            {people.length > 0 && <Button label="Never mind" height={48} onPress={() => { setDraft(null); setProblem(''); }} />}
+          </Panel>
+        ) : (
+          <>
+            {people.length < MAX_PEOPLE && <Button label="Add someone" color={amber} ink={forest} onPress={() => setDraft({ id: null, name: '', phone: '' })} />}
+            {people.length > 0 && <Button label="Send them a test text" outline={t.outline} onPress={test} />}
+            {!!problem && <Words accessibilityLiveRegion="assertive" style={{ color: t.problem, textAlign: 'center' }}>{problem}</Words>}
+            <View style={{ paddingHorizontal: 8, gap: 10 }}>
+              <Words accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 19 }}>What they get</Words>
+              <View style={[styles.bubble, { backgroundColor: t.isDark ? paper : '#FFFFFF' }]}>
+                <Words style={{ color: forest }}>{'I need help. Please call me now.\nI am here: (map link)\nGPS (latitude, longitude)\nSent (date and time)'}</Words>
+              </View>
+              <Words style={{ color: t.muted, fontSize: 15, lineHeight: 21 }}>Names and numbers stay on this phone.</Words>
+            </View>
+          </>
+        )}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flexGrow: 1, paddingHorizontal: 16, gap: 18 },
+  person: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 80 },
+  input: { fontFamily: font.regular, fontSize: 19, minHeight: 54, borderWidth: 2, borderRadius: 14, paddingHorizontal: 14 },
+  bubble: { borderRadius: 22, borderBottomLeftRadius: 6, paddingHorizontal: 18, paddingVertical: 16 },
+});

@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { checkPerson, cleanPhone, helpText, joinNames, mergeResult, secondsLeft, showPhone } from './alert.ts';
+
+const mom = { id: '1', name: 'Mom', phone: '+12565550142' };
+const dre = { id: '2', name: 'Dre', phone: '+12565550117' };
+const renee = { id: '3', name: 'Renee', phone: '+12565550163' };
+
+test('phone numbers are cleaned, and partial ones are refused', () => {
+  assert.equal(cleanPhone('(256) 555-0142'), '+12565550142');
+  assert.equal(cleanPhone('1 256 555 0142'), '+12565550142');
+  assert.equal(cleanPhone('+44 7700 900123'), '+447700900123');
+  for (const bad of ['', '911', '555-0142', '25655501421', '+1 256 555', '256555014x', '256-555-0142 ext 5']) {
+    assert.equal(cleanPhone(bad), null, bad);
+  }
+  assert.equal(showPhone('+12565550142'), '(256) 555-0142');
+});
+
+test('a person needs a name, a new number, and a free place', () => {
+  assert.equal(checkPerson({ name: ' ', phone: '2565550142' }, []).ok, false);
+  assert.equal(checkPerson({ name: 'Mum', phone: '256 555 0142' }, [mom]).ok, false);
+  assert.equal(checkPerson({ name: 'Al', phone: '2565550199' }, [mom, dre, renee]).ok, false);
+  assert.deepEqual(checkPerson({ name: ' Al ', phone: '2565550199' }, [mom, dre]), {
+    ok: true, name: 'Al', phone: '+12565550199',
+  });
+});
+
+test('names read naturally', () => {
+  assert.equal(joinNames([mom]), 'Mom');
+  assert.equal(joinNames([mom, dre]), 'Mom and Dre');
+  assert.equal(joinNames([mom, dre, renee]), 'Mom, Dre and Renee');
+});
+
+test('the text is honest about where the location came from', () => {
+  const now = 10_000_000;
+  const place = { latitude: 34.7, longitude: -86.6, accuracyMeters: 10, at: now };
+  assert.match(helpText(place, now, '9:41 PM'), /I am here: https:\/\/maps\.google\.com\/\?q=34\.700000,-86\.600000\nGPS 34\.700000, -86\.600000 \(within 33 ft\)\nSent 9:41 PM/);
+  assert.match(helpText({ ...place, at: now - 12 * 60000 }, now, ''), /I was here 12 minutes ago/);
+  assert.match(helpText(null, now, ''), /could not find my location/);
+});
+
+test('a sent text is never downgraded, and an unsent one is never called sent', () => {
+  assert.equal(mergeResult('sent', 'cancelled'), 'sent');
+  assert.equal(mergeResult('cancelled', 'unknown'), 'unknown');
+  assert.equal(mergeResult('opening', 'cancelled'), 'cancelled');
+});
+
+test('the countdown follows the clock', () => {
+  assert.equal(secondsLeft(3000, 0), 3);
+  assert.equal(secondsLeft(3000, 2001), 1);
+  assert.equal(secondsLeft(3000, 9000), 0);
+});
