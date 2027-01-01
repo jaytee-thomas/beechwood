@@ -6,8 +6,9 @@ import { amber, font, forest, useTheme } from '../theme';
 import { Where } from '../Where';
 import { Button, Initial, Lighthouse, LinkButton, Panel, Title, Words } from '../ui';
 
-export function Home({ people, outlets, record, access, onAlert, onPeople, onOutlets, onRecording, onVoice, onLocation, place, connected, onConnect, onHelplines }: {
+export function Home({ people, outlets, record, access, onAlert, onPeople, onOutlets, onRecording, onVoice, onLocation, place, connected, onConnect, onHelplines, numbers, onNumbers, onYou, onSetup, byServer }: {
   people: Person[]; outlets: string[]; record: RecordSettings; access: LocationAccess; onAlert: () => void; onPeople: () => void; onOutlets: () => void; onRecording: () => void; onVoice: () => void; onLocation: () => void; place: Place | null; connected: string[]; onConnect: () => void; onHelplines: () => void;
+  numbers: string[]; onNumbers: () => void; onYou: () => void; onSetup: (() => void) | null; byServer: boolean;
 }) {
   const t = useTheme();
   const edge = useSafeAreaInsets();
@@ -33,7 +34,7 @@ export function Home({ people, outlets, record, access, onAlert, onPeople, onOut
             <Pressable
               accessibilityRole="button" onPress={ready ? onAlert : onPeople}
               accessibilityLabel={ready ? 'Alert them' : 'Add your people'}
-              accessibilityHint={ready ? 'Starts a 3 second countdown, then opens your text' : undefined}
+              accessibilityHint={ready ? 'Starts a 3 second countdown, then sends your alert' : undefined}
               style={({ pressed }) => [styles.round, { width: lamp, height: lamp, backgroundColor: amber, transform: [{ scale: pressed ? 0.96 : 1 }] }]}
             >
               <Words allowFontScaling={false} style={{ color: forest, fontFamily: font.heavy, fontSize: lamp * 0.155, lineHeight: lamp * 0.165, textAlign: 'center' }}>
@@ -44,7 +45,7 @@ export function Home({ people, outlets, record, access, onAlert, onPeople, onOut
           </View>
         </View>
         <Words style={{ color: t.muted, textAlign: 'center' }}>
-          {ready ? 'You get 3 seconds to cancel,\nthen tap Send.' : 'Pick people who will answer.'}
+          {ready ? byServer ? 'You get 3 seconds to cancel,\nthen it sends by itself.' : 'You get 3 seconds to cancel,\nthen tap Send.' : 'Pick people who will answer.'}
         </Words>
       </View>
       {ready && access !== 'on' && (
@@ -60,6 +61,13 @@ export function Home({ people, outlets, record, access, onAlert, onPeople, onOut
               : "Your messages can't say where you are until you allow it."}
           </Words>
           <Button label={access === 'ask' ? 'Turn on location' : 'Open Settings'} color={amber} ink={forest} onPress={onLocation} />
+        </Panel>
+      )}
+      {ready && onSetup && (
+        <Panel style={{ gap: 10 }}>
+          <Words style={{ fontFamily: font.heavy, fontSize: 19 }}>Reach more places</Words>
+          <Words>Add your social media, local police and anyone else who should know. It takes a few minutes, and you can skip any part.</Words>
+          <Button label="Finish setting up" outline={t.outline} onPress={onSetup} />
         </Panel>
       )}
       {ready && (access === 'on' || access === 'approx') && (
@@ -92,10 +100,22 @@ export function Home({ people, outlets, record, access, onAlert, onPeople, onOut
           </View>
           <View style={styles.row}>
             <Words numberOfLines={3} style={{ flex: 1, fontSize: 16, lineHeight: 21 }}>
-              <Words style={{ fontFamily: font.bold, fontSize: 16, lineHeight: 21 }}>Then one tap each </Words>
+              <Words style={{ fontFamily: font.bold, fontSize: 16, lineHeight: 21 }}>You post to </Words>
               {outlets.length ? outlets.join(', ') : 'nowhere yet'}
             </Words>
             <LinkButton label={outlets.length ? 'Edit' : 'Add'} name="Edit where you post" onPress={onOutlets} />
+          </View>
+          <View style={styles.row}>
+            <Words numberOfLines={3} style={{ flex: 1, fontSize: 16, lineHeight: 21 }}>
+              <Words style={{ fontFamily: font.bold, fontSize: 16, lineHeight: 21 }}>You call </Words>{['911', ...numbers].join(', ')}
+            </Words>
+            <LinkButton label={numbers.length ? 'Edit' : 'Add'} name="Edit emergency numbers" onPress={onNumbers} />
+          </View>
+          <View style={styles.row}>
+            <Words style={{ flex: 1, fontSize: 16, lineHeight: 21 }}>
+              <Words style={{ fontFamily: font.bold, fontSize: 16, lineHeight: 21 }}>About you</Words>
+            </Words>
+            <LinkButton label="Edit" name="Edit about you" onPress={onYou} />
           </View>
           <View style={styles.row}>
             <Words style={{ flex: 1, fontSize: 16, lineHeight: 21 }}>

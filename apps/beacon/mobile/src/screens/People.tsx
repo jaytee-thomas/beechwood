@@ -4,15 +4,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MAX_PEOPLE, TEST_TEXT, checkPerson, showPhone, type Person } from '../alert';
 import { openText } from '../phone';
 import { amber, font, forest, paper, useTheme } from '../theme';
-import { Button, Initial, LinkButton, Panel, Title, Words } from '../ui';
+import { Button, How, Initial, LinkButton, Panel, Title, Words, useEditing } from '../ui';
 
 type Draft = { id: string | null; name: string; phone: string };
 
-export function People({ people, onSave, onBack }: { people: Person[]; onSave: (people: Person[]) => Promise<boolean>; onBack: () => void }) {
+export function People({ people, onSave, onBack, inSetup }: { inSetup?: boolean; people: Person[]; onSave: (people: Person[]) => Promise<boolean>; onBack: () => void }) {
   const t = useTheme();
   const edge = useSafeAreaInsets();
   const [draft, setDraft] = useState<Draft | null>(people.length ? null : { id: null, name: '', phone: '' });
   const [problem, setProblem] = useState('');
+  useEditing(!!draft);
   const input = [styles.input, { color: t.ink, borderColor: t.outline, backgroundColor: t.ground }];
 
   const store = async (next: Person[]) => {
@@ -37,10 +38,11 @@ export function People({ people, onSave, onBack }: { people: Person[]; onSave: (
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.page, { paddingTop: edge.top + 8, paddingBottom: edge.bottom + 16 }]}>
-        <View style={{ alignSelf: 'flex-start', paddingHorizontal: 8 }}><LinkButton label="Back" onPress={onBack} /></View>
+        {!inSetup && <View style={{ alignSelf: 'flex-start', paddingHorizontal: 8 }}><LinkButton label="Back" onPress={onBack} /></View>}
         <View style={{ paddingHorizontal: 8, gap: 8 }}>
           <Title>Your people</Title>
           <Words style={{ color: t.muted }}>Add everyone who would come looking for you, up to {MAX_PEOPLE}. They get one group text and can see each other's numbers.</Words>
+          <How kind="send" />
         </View>
         {people.length > 0 && (
           <Panel style={{ paddingVertical: 4 }}>

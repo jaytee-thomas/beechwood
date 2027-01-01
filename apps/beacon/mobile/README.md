@@ -1,9 +1,14 @@
 # Beacon for iPhone and Android
 
-One tap (or "Hey Siri, start Beacon") counts down 3 seconds, starts recording, and opens a
-ready-written text with your GPS location to your people. You tap Send.
+One tap (or "Hey Siri, start Beacon") counts down 3 seconds, starts recording, and sends your exact
+GPS location to your people and every outlet you set up.
 
-There is no account and no server. People, settings and recordings stay on the phone.
+- **By itself:** connected accounts (Bluesky, Discord, Telegram, ntfy, Slack, Mastodon, IFTTT), and
+  texts, calls and emails once the [Beacon server](../server/README.md) is set up.
+- **One tap each:** the ready-written text, email, and the social apps that don't allow automatic posts.
+
+There is no Beacon account. People, settings and recordings stay on the phone, and passwords for
+connected accounts stay in its locked storage.
 
 ## Run it on your iPhone (Mac)
 
@@ -37,6 +42,8 @@ npm run typecheck
 - `App.tsx`: decides which screen shows, and what happens when an alert starts and ends
 - `src/alert.ts`, `src/outlets.ts`: the words that get sent, and the rules (tested)
 - `src/screens/`: one file per screen
+- `src/connect.ts`, `src/vault.ts`: accounts Beacon posts to by itself, and where their keys are kept
+- `src/texter.ts`: talks to the Beacon server
 - `src/sound.ts`, `src/VideoRecorder.tsx`, `src/evidence.ts`: recording and saved files
 - `plugins/withSiri.js`: adds the Siri phrase to the iPhone app
 

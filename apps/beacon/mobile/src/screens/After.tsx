@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { gpsLine, mapLink, type ActiveAlert, type Person, type Place, type RecordSettings, type TextResult } from '../alert';
 import type { Connection } from '../connect';
 import { APPS, SAFE_POST, type OutletSettings } from '../outlets';
-import { call, copy, openApp, openEmail, openShareMenu, startText } from '../phone';
+import { call, copy, openApp, openEmail, openShareMenu, openSite, startText } from '../phone';
 import { isSoundOn } from '../sound';
 import { amber, font, forest, paper, useTheme } from '../theme';
 import { Where } from '../Where';
@@ -17,6 +17,7 @@ const STATUS: Record<TextResult, { title: string; more: string }> = {
   sent: { title: 'You sent your text', more: 'No answer? Call someone now.' },
   unknown: { title: 'Did your text go out?', more: 'Check your messages, or call someone now.' },
   cancelled: { title: 'Your text was not sent', more: 'Open it again, or call someone now.' },
+  auto: { title: 'Your alert went out', more: 'Beacon texted your people for you. See who got it below.' },
   unavailable: { title: 'This device could not open a text', more: 'Call someone now.' },
 };
 
@@ -53,10 +54,12 @@ export function After({ people, alert, outlets, words, record, onPosted, onText,
     }] : []),
     ...APPS.filter((a) => outlets.apps.includes(a.id)).map((a) => ({
       id: a.id as string, name: a.name, note: a.copies ? 'Words are copied. Paste them there.' : '',
-      open: (safe: boolean) => openApp(a.id, safe ? SAFE_POST : words(a.isPublic)),
+      open: (safe: boolean) => openApp(a.id, safe ? SAFE_POST : words(a.isPublic), outlets.links[a.id]),
     })),
+    ...outlets.sites.map((x) => ({ id: x.id, name: x.name, note: 'Words are copied. Paste them there.', open: (safe: boolean) => openSite(x.url, safe ? SAFE_POST : words(true)) })),
     { id: 'more', name: 'More apps', note: '', open: (safe: boolean) => openShareMenu(safe ? SAFE_POST : words(true)) },
   ];
+  const accounts = connections.filter((c) => c.kind !== 'texts');
   const posted = alert.posted ?? [];
   const left = places.filter((p) => p.id !== 'more' && !posted.includes(p.id));
   const post = async (place: (typeof places)[number], safe: boolean) => {
@@ -108,10 +111,10 @@ export function After({ people, alert, outlets, words, record, onPosted, onText,
           <Words style={{ color: t.muted, fontSize: 15, lineHeight: 21 }}>Everything from this alert is under Recording on the home screen.</Words>
         </Panel>
       )}
-      {connections.length > 0 && (
+      {accounts.length > 0 && (
         <Panel style={{ gap: 6 }}>
           <Words accessibilityRole="header" style={{ fontFamily: font.bold }}>Posting by itself</Words>
-          {connections.map((c) => {
+          {accounts.map((c) => {
             const state = alert.auto?.[c.id];
             return (
               <View key={c.id} style={{ flexDirection: 'row', gap: 12 }}>
@@ -122,7 +125,7 @@ export function After({ people, alert, outlets, words, record, onPosted, onText,
               </View>
             );
           })}
-          {connections.some((c) => alert.auto?.[c.id] === 'failed') && <Button label="Try those again" height={48} size={17} outline={t.outline} onPress={onRetry} />}
+          {accounts.some((c) => alert.auto?.[c.id] === 'failed') && <Button label="Try those again" height={48} size={17} outline={t.outline} onPress={onRetry} />}
         </Panel>
       )}
       {!finding && left.length > 0 && (
@@ -132,8 +135,22 @@ export function After({ people, alert, outlets, words, record, onPosted, onText,
         {people.map((p, i) => (
           <View key={p.id} style={[styles.person, i > 0 && { borderTopWidth: 1, borderColor: t.ring }]}>
             <Initial name={p.name} size={44} />
-            <Words numberOfLines={1} style={{ flex: 1, fontFamily: font.bold, fontSize: 19 }}>{p.name}</Words>
+            <View style={{ flex: 1 }}>
+              <Words numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 19 }}>{p.name}</Words>
+              {alert.reached?.[p.phone] && (
+                <Words accessibilityLiveRegion="polite" style={{ fontSize: 15, lineHeight: 21, color: alert.reached[p.phone] === 'failed' ? t.problem : t.muted }}>
+                  {{ sent: 'Text on its way', delivered: 'Text delivered', failed: 'Text did not reach them' }[alert.reached[p.phone]]}
+                </Words>
+              )}
+            </View>
             <Button label="Call" name={`Call ${p.name}`} height={48} size={17} color={t.isDark ? paper : forest} ink={t.isDark ? forest : paper} style={{ minWidth: 84 }} onPress={() => dial(p.phone)} />
+          </View>
+        ))}
+        {outlets.numbers.map((n) => (
+          <View key={n.id} style={[styles.person, { borderTopWidth: 1, borderColor: t.ring }]}>
+            <Initial name={n.name} size={44} />
+            <Words numberOfLines={2} style={{ flex: 1, fontFamily: font.bold, fontSize: 19 }}>{n.name}</Words>
+            <Button label="Call" name={`Call ${n.name}`} height={48} size={17} outline={t.outline} style={{ minWidth: 84 }} onPress={() => dial(n.phone)} />
           </View>
         ))}
       </Panel>

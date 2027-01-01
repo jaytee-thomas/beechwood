@@ -2,13 +2,16 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Linking, Platform, ScrollView, Share, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SERVICES, checkValues, prepare, secretTopic, sendHard, serviceOf, type Connection, type Kind } from '../connect';
+import { TEST_TEXT, type Me, type Person } from '../alert';
+import { fromBeacon, sendAll } from '../texter';
 import { amber, font, forest, useTheme } from '../theme';
-import { Button, LinkButton, Panel, Title, Words } from '../ui';
+import { Button, How, LinkButton, Panel, Title, Words, useEditing } from '../ui';
 
 const TEST_WORDS = 'This is only a test. I connected this to Beacon, so an alert can show up here if I ever need help.';
 
-export function Connect({ connections, onAdd, onRemove, onBack }: {
-  connections: Connection[]; onAdd: (c: Connection) => Promise<boolean>; onRemove: (id: string) => Promise<boolean>; onBack: () => void;
+export function Connect({ connections, onAdd, onRemove, onBack, inSetup, people, me }: {
+  people: Person[]; me: Me;
+  connections: Connection[]; onAdd: (c: Connection) => Promise<boolean>; onRemove: (id: string) => Promise<boolean>; onBack: () => void; inSetup?: boolean;
 }) {
   const t = useTheme();
   const edge = useSafeAreaInsets();
@@ -16,6 +19,7 @@ export function Connect({ connections, onAdd, onRemove, onBack }: {
   const [problem, setProblem] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  useEditing(!!draft);
   const input = { fontFamily: font.regular, fontSize: 18, minHeight: 54, borderWidth: 2, borderRadius: 14, paddingHorizontal: 14, color: t.ink, borderColor: t.outline, backgroundColor: t.ground };
   const line = { borderTopWidth: 1, borderColor: t.ring };
 
@@ -41,7 +45,9 @@ export function Connect({ connections, onAdd, onRemove, onBack }: {
   const test = async (c: Connection) => {
     setProblem('');
     setNote(`Sending a test to ${c.name}.`);
-    const ok = await sendHard(c, { title: 'Beacon test', words: TEST_WORDS, place: null, urgent: false }, fetch, [1500]);
+    const ok = c.kind === 'texts'
+      ? !!(await sendAll(c.values, { people: people.map((p) => p.phone), emails: [], subject: 'Beacon test', text: fromBeacon(me, TEST_TEXT), spoken: '' }))?.texts.every((x) => x.ok)
+      : await sendHard(c, { title: 'Beacon test', words: TEST_WORDS, place: null, urgent: false }, fetch, [1500]);
     setNote(ok ? `The test went to ${c.name}. Check that it showed up.` : '');
     if (!ok) setProblem(`The test did not reach ${c.name}. Remove it and connect it again.`);
   };
@@ -50,9 +56,11 @@ export function Connect({ connections, onAdd, onRemove, onBack }: {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 16, gap: 18, paddingTop: edge.top + 8, paddingBottom: edge.bottom + 16 }}>
-        <View style={{ alignSelf: 'flex-start', paddingHorizontal: 8 }}>
-          <LinkButton label="Back" onPress={() => { if (draft) { setDraft(null); setProblem(''); } else onBack(); }} />
-        </View>
+        {(draft || !inSetup) && (
+          <View style={{ alignSelf: 'flex-start', paddingHorizontal: 8 }}>
+            <LinkButton label="Back" name={inSetup ? 'Back to the list' : undefined} onPress={() => { if (draft) { setDraft(null); setProblem(''); } else onBack(); }} />
+          </View>
+        )}
         {draft && service ? (
           <>
             <Title>{`Connect ${service.name}`}</Title>
@@ -84,6 +92,7 @@ export function Connect({ connections, onAdd, onRemove, onBack }: {
             <View style={{ paddingHorizontal: 8, gap: 8 }}>
               <Title>Posts by itself</Title>
               <Words style={{ color: t.muted }}>Connect these once. Every alert then goes out to all of them at the same time, with no tap.</Words>
+              <How kind="auto" />
             </View>
             {!!note && <Words accessibilityLiveRegion="polite" style={{ paddingHorizontal: 8 }}>{note}</Words>}
             {!!problem && <Words accessibilityLiveRegion="assertive" style={{ color: t.problem, paddingHorizontal: 8 }}>{problem}</Words>}

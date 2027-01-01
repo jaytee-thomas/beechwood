@@ -125,10 +125,10 @@ export async function call(number: string): Promise<boolean> {
 }
 
 /** Opens a social app with the words ready. The person taps Post there. */
-export async function openApp(app: AppOutlet, words: string): Promise<boolean> {
+export async function openApp(app: AppOutlet, words: string, link?: string): Promise<boolean> {
   try {
     if (APPS.find((a) => a.id === app)?.copies) await Clipboard.setStringAsync(words);
-    await Linking.openURL(appLink(app, words));
+    await Linking.openURL(appLink(app, words, link));
     return true;
   } catch {
     return false;
@@ -141,6 +141,17 @@ export async function openEmail(addresses: string[], subject: string, words: str
     if (Platform.OS === 'ios' && (await Mail.isAvailableAsync())) {
       await Mail.composeAsync({ [addresses.length === 1 ? 'recipients' : 'bccRecipients']: addresses, subject, body: words });
     } else await Linking.openURL(emailLink(addresses, subject, words));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Any other website: copies the words, then opens it. */
+export async function openSite(url: string, words: string): Promise<boolean> {
+  try {
+    await Clipboard.setStringAsync(words);
+    await Linking.openURL(url);
     return true;
   } catch {
     return false;

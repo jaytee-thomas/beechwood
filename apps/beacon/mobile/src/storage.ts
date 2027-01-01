@@ -1,7 +1,7 @@
 // Saves things on this phone only. Nothing here goes to a server.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { ActiveAlert, Person, RecordSettings } from './alert';
-import { APPS, NO_OUTLETS, type OutletSettings } from './outlets';
+import { NO_ME, type ActiveAlert, type Me, type Person, type RecordSettings } from './alert';
+import { APPS, type OutletSettings } from './outlets';
 
 const PEOPLE = 'beacon.people';
 const ALERT = 'beacon.alert';
@@ -26,10 +26,21 @@ export async function loadOutlets(): Promise<OutletSettings> {
   const s = await read<Partial<OutletSettings>>(OUTLETS);
   return {
     apps: APPS.map((a) => a.id).filter((id) => s?.apps?.includes(id)),
-    emails: s?.emails ?? NO_OUTLETS.emails,
+    links: s?.links ?? {},
+    sites: s?.sites ?? [],
+    numbers: s?.numbers ?? [],
+    emails: s?.emails ?? [],
     publicLocation: s?.publicLocation !== false,
   };
 }
+const ME = 'beacon.me';
+export const loadMe = async (): Promise<Me> => ({ ...NO_ME, ...(await read<Partial<Me>>(ME)) });
+export const saveMe = (me: Me) => AsyncStorage.setItem(ME, JSON.stringify(me));
+
+const SETUP = 'beacon.setupDone';
+export const loadSetupDone = async () => (await read<boolean>(SETUP)) === true;
+export const saveSetupDone = () => AsyncStorage.setItem(SETUP, 'true').catch(() => {});
+
 const AUTO_START = 'beacon.autoStart';
 export const loadAutoStart = async () => (await read<boolean>(AUTO_START)) === true;
 export const saveAutoStart = (on: boolean) => AsyncStorage.setItem(AUTO_START, JSON.stringify(on));

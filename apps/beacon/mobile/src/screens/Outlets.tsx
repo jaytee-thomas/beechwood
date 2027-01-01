@@ -1,50 +1,85 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { APPS, MAX_EMAILS, checkEmail, type AppOutlet, type OutletSettings } from '../outlets';
-import { amber, font, forest, useTheme } from '../theme';
-import { Button, LinkButton, Panel, Switcher, Title, Words } from '../ui';
+import { APPS, EMAIL_IDEAS, MAX_EMAILS, checkEmail, checkLink, checkSite, type AppOutlet, type OutletSettings } from '../outlets';
+import { font, useTheme } from '../theme';
+import { Button, How, LinkButton, Panel, Switcher, Title, Words, useEditing } from '../ui';
+import { AddList } from './AddList';
 
-export function Outlets({ settings, onSave, onBack }: {
-  settings: OutletSettings; onSave: (change: (now: OutletSettings) => OutletSettings) => Promise<boolean>; onBack: () => void;
+const NOT_SAVED = "Your phone couldn't save that. Free up some space and try again.";
+
+export function Outlets({ settings, onSave, onBack, inSetup }: {
+  settings: OutletSettings; onSave: (change: (now: OutletSettings) => OutletSettings) => Promise<boolean>; onBack: () => void; inSetup?: boolean;
 }) {
   const t = useTheme();
   const edge = useSafeAreaInsets();
-  const [draft, setDraft] = useState<{ name: string; address: string } | null>(null);
+  const [link, setLink] = useState<{ app: AppOutlet; url: string } | null>(null);
   const [problem, setProblem] = useState('');
-  const input = [styles.input, { color: t.ink, borderColor: t.outline, backgroundColor: t.ground }];
+  useEditing(!!link);
   const line = { borderTopWidth: 1, borderColor: t.ring };
 
   const store = async (change: (now: OutletSettings) => OutletSettings) => {
-    const saved = await onSave(change);
-    setProblem(saved ? '' : "Your phone couldn't save that. Free up some space and try again.");
-    return saved;
+    const wrong = (await onSave(change)) ? '' : NOT_SAVED;
+    setProblem(wrong);
+    return wrong;
   };
-  const flip = (id: AppOutlet, on: boolean) =>
-    store((now) => ({ ...now, apps: on ? [...now.apps, id] : now.apps.filter((a) => a !== id) }));
-  const addEmail = async () => {
-    if (!draft) return;
-    const checked = checkEmail(draft, settings.emails);
-    if (!checked.ok) return setProblem(checked.problem);
-    const email = { id: `email-${Date.now()}`, name: checked.name, address: checked.address };
-    if (await store((now) => ({ ...now, emails: [...now.emails, email] }))) setDraft(null);
+  const flip = (id: AppOutlet, on: boolean) => store((now) => ({ ...now, apps: on ? [...now.apps, id] : now.apps.filter((a) => a !== id) }));
+  const saveLink = async () => {
+    if (!link) return;
+    const url = link.url.trim() ? checkLink(link.url) : undefined;
+    if (url === null) return setProblem('Enter a full web address, like facebook.com/groups/name.');
+    if (!(await store((now) => ({ ...now, links: { ...now.links, [link.app]: url } })))) setLink(null);
   };
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.page, { paddingTop: edge.top + 8, paddingBottom: edge.bottom + 16 }]}>
-        <View style={{ alignSelf: 'flex-start', paddingHorizontal: 8 }}><LinkButton label="Back" onPress={onBack} /></View>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 16, gap: 18, paddingTop: edge.top + 8, paddingBottom: edge.bottom + 16 }}>
+        {!inSetup && <View style={{ alignSelf: 'flex-start', paddingHorizontal: 8 }}><LinkButton label="Back" onPress={onBack} /></View>}
         <View style={{ paddingHorizontal: 8, gap: 8 }}>
-          <Title>One tap each</Title>
-          <Words style={{ color: t.muted }}>Turn on every one you use. Beacon lines them up after your text. These companies make you tap Post yourself.</Words>
+          <Title>Social media and email</Title>
+          <Words style={{ color: t.muted }}>Turn on every one you use. After your alert, one button opens them one after another. These companies make you tap Post yourself.</Words>
         </View>
+        {!!problem && <Words accessibilityLiveRegion="assertive" style={{ color: t.problem, paddingHorizontal: 8 }}>{problem}</Words>}
         <Panel style={{ paddingVertical: 4 }}>
-          {APPS.map((a, i) => (
-            <View key={a.id} style={i > 0 && line}>
-              <Switcher label={a.name} detail={a.how} on={settings.apps.includes(a.id)} onChange={(on) => flip(a.id, on)} />
-            </View>
-          ))}
+          {APPS.map((a, i) => {
+            const on = settings.apps.includes(a.id);
+            return (
+              <View key={a.id} style={i > 0 && line}>
+                <Switcher label={a.name} detail={a.how} how={<How kind={a.copies ? 'paste' : 'tap'} />} on={on} onChange={(next) => flip(a.id, next)} />
+                {on && a.copies && (link?.app === a.id ? (
+                  <View style={{ gap: 8, paddingBottom: 12 }}>
+                    <TextInput accessibilityLabel={`Link to your ${a.name} page or group`} placeholder="Link to your page or group" placeholderTextColor={t.muted} value={link.url} onChangeText={(url) => setLink({ ...link, url })}
+                      keyboardType="url" autoCapitalize="none" autoCorrect={false} maxLength={300}
+                      style={{ fontFamily: font.regular, fontSize: 18, minHeight: 52, borderWidth: 2, borderRadius: 14, paddingHorizontal: 14, color: t.ink, borderColor: t.outline, backgroundColor: t.ground }} />
+                    <Button label="Save link" height={48} size={17} outline={t.outline} onPress={saveLink} />
+                  </View>
+                ) : (
+                  <View style={{ alignItems: 'flex-start' }}>
+                    <LinkButton label={settings.links[a.id] ? 'Change the page or group it opens' : 'Open a certain page or group'} name={`Set the ${a.name} page or group`} onPress={() => setLink({ app: a.id, url: settings.links[a.id] ?? '' })} />
+                  </View>
+                ))}
+              </View>
+            );
+          })}
         </Panel>
+        <AddList
+          title="Any other place" about="A community group, a forum, a tip line. Beacon copies your words and opens the page." how={<How kind="paste" />}
+          rows={settings.sites.map((s) => ({ id: s.id, name: s.name, detail: s.url }))} add="Add a website or app page" valueLabel="Web address" keyboard="url"
+          onAdd={async ({ name, value }) => {
+            const ok = checkSite({ name, url: value }, settings.sites);
+            return ok.ok ? store((now) => ({ ...now, sites: [...now.sites, { id: `site-${Date.now()}`, name: ok.name, url: ok.url }] })) : ok.problem;
+          }}
+          onRemove={(id) => store((now) => ({ ...now, sites: now.sites.filter((s) => s.id !== id) }))}
+        />
+        <AddList
+          title="Email" about="One email goes to all of them, with your location. You tap Send once." how={<How kind="send" />} max={MAX_EMAILS}
+          rows={settings.emails.map((e) => ({ id: e.id, name: e.name, detail: e.address }))} ideas={EMAIL_IDEAS} add="Add an email" valueLabel="Email address" keyboard="email-address"
+          onAdd={async ({ name, value }) => {
+            const ok = checkEmail({ name, address: value }, settings.emails);
+            return ok.ok ? store((now) => ({ ...now, emails: [...now.emails, { id: `email-${Date.now()}`, name: ok.name, address: ok.address }] })) : ok.problem;
+          }}
+          onRemove={(id) => store((now) => ({ ...now, emails: now.emails.filter((e) => e.id !== id) }))}
+        />
         <Panel style={{ paddingVertical: 4 }}>
           <Switcher
             label="Show my location in public posts" on={settings.publicLocation}
@@ -52,42 +87,7 @@ export function Outlets({ settings, onSave, onBack }: {
             onChange={(publicLocation) => store((now) => ({ ...now, publicLocation }))}
           />
         </Panel>
-        <Panel style={{ gap: 10 }}>
-          <Words accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 19 }}>Email someone too</Words>
-          <Words style={{ color: t.muted, fontSize: 15, lineHeight: 21 }}>Your church, your job, a newsroom. One email goes to all of them, with your location.</Words>
-          {settings.emails.map((e) => (
-            <View key={e.id} style={[styles.row, line]}>
-              <View style={{ flex: 1 }}>
-                <Words numberOfLines={1} style={{ fontFamily: font.bold }}>{e.name}</Words>
-                <Words numberOfLines={1} style={{ color: t.muted, fontSize: 15 }}>{e.address}</Words>
-              </View>
-              <LinkButton label="Remove" name={`Remove ${e.name}`} onPress={() => store((now) => ({ ...now, emails: now.emails.filter((x) => x.id !== e.id) }))} />
-            </View>
-          ))}
-          {draft ? (
-            <>
-              <Words style={{ fontFamily: font.bold }}>Name</Words>
-              <TextInput accessibilityLabel="Outlet name" value={draft.name} onChangeText={(name) => setDraft({ ...draft, name })} maxLength={30} style={input} />
-              <Words style={{ fontFamily: font.bold }}>Email address</Words>
-              <TextInput accessibilityLabel="Email address" value={draft.address} onChangeText={(address) => setDraft({ ...draft, address })} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} maxLength={120} style={input} />
-              <Button label="Save" color={amber} ink={forest} onPress={addEmail} />
-              <Button label="Never mind" height={48} onPress={() => { setDraft(null); setProblem(''); }} />
-            </>
-          ) : (
-            settings.emails.length < MAX_EMAILS && <Button label="Add an email" height={52} outline={t.outline} onPress={() => setDraft({ name: '', address: '' })} />
-          )}
-          {!!problem && <Words accessibilityLiveRegion="assertive" style={{ color: t.problem }}>{problem}</Words>}
-        </Panel>
-        <Words style={{ color: t.muted, fontSize: 15, lineHeight: 21, paddingHorizontal: 8 }}>
-          For anything else, "More apps" opens your phone's share menu during an alert.
-        </Words>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
-
-const styles = StyleSheet.create({
-  page: { flexGrow: 1, paddingHorizontal: 16, gap: 18 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 68 },
-  input: { fontFamily: font.regular, fontSize: 19, minHeight: 54, borderWidth: 2, borderRadius: 14, paddingHorizontal: 14 },
-});

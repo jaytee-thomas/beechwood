@@ -1,8 +1,19 @@
 // Small building blocks that every screen shares.
-import type { ReactNode } from 'react';
+import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type TextProps, type ViewStyle } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { font, forest, useTheme } from './theme';
+
+/** Setup hides its Next button while something typed isn't saved yet, so nothing gets lost. */
+export const Editing = createContext<(change: 1 | -1) => void>(() => {});
+export function useEditing(open: boolean) {
+  const count = useContext(Editing);
+  useEffect(() => {
+    if (!open) return;
+    count(1);
+    return () => count(-1);
+  }, [open, count]);
+}
 
 export function Words({ style, ...rest }: TextProps) {
   const t = useTheme();
@@ -47,18 +58,31 @@ export function LinkButton({ label, name, onPress }: { label: string; name?: str
   );
 }
 
-export function Switcher({ label, detail, on, onChange }: { label: string; detail: string; on: boolean; onChange: (on: boolean) => void }) {
+export function Switcher({ label, detail, how, on, onChange }: { label: string; detail: string; how?: ReactNode; on: boolean; onChange: (on: boolean) => void }) {
   const t = useTheme();
   return (
     <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityHint={detail} accessibilityState={{ checked: on }} aria-checked={on} onPress={() => onChange(!on)} style={styles.switchRow}>
       <View style={{ flex: 1 }}>
         <Words style={{ fontFamily: font.bold, fontSize: 19 }}>{label}</Words>
         <Words style={{ color: t.muted, fontSize: 15, lineHeight: 21 }}>{detail}</Words>
+        {how && <View style={{ marginTop: 6 }}>{how}</View>}
       </View>
       <View style={[styles.track, { borderColor: on ? t.beam : t.outline, backgroundColor: on ? t.beam : 'transparent', alignItems: on ? 'flex-end' : 'flex-start' }]}>
         <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: on ? forest : t.outline }} />
       </View>
     </Pressable>
+  );
+}
+
+const HOW = { auto: 'Sends by itself', send: 'You tap Send', tap: 'You tap once', paste: 'You paste and post', call: 'You tap to call' };
+/** Says plainly how something goes out, so nobody counts on more than it does. */
+export function How({ kind }: { kind: keyof typeof HOW }) {
+  const t = useTheme();
+  const auto = kind === 'auto';
+  return (
+    <View style={{ alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 2, backgroundColor: auto ? t.beam : t.chip }}>
+      <Words style={{ fontFamily: font.bold, fontSize: 14, lineHeight: 20, color: auto ? forest : t.ink }}>{HOW[kind]}</Words>
+    </View>
   );
 }
 

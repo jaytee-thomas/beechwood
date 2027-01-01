@@ -1,19 +1,22 @@
 // The rules of Beacon, with no phone features in here, so they can be tested on a computer.
 
 import type { SendState } from './connect.ts';
+import type { Reached } from './texter.ts';
 
 export type Person = { id: string; name: string; phone: string };
 export type Place = { latitude: number; longitude: number; accuracyMeters: number | null; at: number; address?: string };
 
 // What happened to the text, as far as the phone tells us.
 //   unknown: the phone can't say (Android never does)
+//   auto: the Beacon server sent it, with no tap
 //   unavailable: this device can't open a text (an iPad without texting, for example)
-export type TextResult = 'opening' | 'sent' | 'cancelled' | 'unknown' | 'unavailable';
+export type TextResult = 'opening' | 'sent' | 'cancelled' | 'unknown' | 'unavailable' | 'auto';
 // stopped: the person stopped the recording.
 // auto: how each connected account is doing.
+// reached: what happened to each person's text, by phone number.
 // located: the text opened with an exact location in it.
 // posted: the outlets opened during this alert, so they can get an "I'm safe" update too.
-export type ActiveAlert = { startedAt: number; result: TextResult; posted?: string[]; stopped?: boolean; located?: boolean; auto?: Record<string, SendState> };
+export type ActiveAlert = { startedAt: number; result: TextResult; posted?: string[]; stopped?: boolean; located?: boolean; auto?: Record<string, SendState>; reached?: Record<string, Reached> };
 
 export const MAX_PEOPLE = 20;
 export const COUNTDOWN_SECONDS = 3;
@@ -78,9 +81,19 @@ export function whereLines(place: Place, now: number, withAddress = true): strin
   return `${lead}\n${gpsLine(place)}${near}\n${mapLink(place)}`;
 }
 
-export function helpText(place: Place | null, now: number, time: string): string {
+// Who is asking. People may not know the number, and rescuers may not know the person.
+export type Me = { name: string; phone: string; notes: string };
+export const NO_ME: Me = { name: '', phone: '', notes: '' };
+export function whoLine(me: Me): string {
+  const phone = me.phone ? `, ${showPhone(me.phone)}` : '';
+  return me.name ? `This is ${me.name}${phone}.` : me.phone ? `My number is ${showPhone(me.phone)}.` : '';
+}
+const notesLine = (me: Me) => (me.notes ? `\nAbout me: ${me.notes}` : '');
+
+export function helpText(place: Place | null, now: number, time: string, me: Me = NO_ME): string {
   const where = place ? whereLines(place, now) : 'My phone could not find my location.';
-  return `I need help. ${where}\nPlease call me now. Sent ${time}.`;
+  const who = whoLine(me);
+  return `I need help. ${where}\n${who ? `${who} ` : ''}Please call me now. Sent ${time}.${notesLine(me)}`;
 }
 
 export const EXACT_METERS = 30;
@@ -109,7 +122,7 @@ export const TEST_TEXT =
 
 /** A text that already went out stays "sent", even if a second one is closed without sending. */
 export function mergeResult(before: TextResult, latest: TextResult): TextResult {
-  return before === 'sent' ? 'sent' : latest;
+  return before === 'sent' || before === 'auto' ? before : latest;
 }
 
 /** Whole seconds left, worked out from the clock so a slow phone can't stretch the countdown. */

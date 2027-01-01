@@ -1,7 +1,7 @@
 // Accounts Beacon can post to by itself, straight from the phone. No phone features in here, so it can be tested.
 import { gpsLine, mapLink, type Place } from './alert.ts';
 
-export type Kind = 'bluesky' | 'mastodon' | 'discord' | 'slack' | 'telegram' | 'ntfy' | 'hook';
+export type Kind = 'texts' | 'bluesky' | 'mastodon' | 'discord' | 'slack' | 'telegram' | 'ntfy' | 'hook';
 export type Connection = { id: string; kind: Kind; name: string; values: Record<string, string> };
 export type Message = { title: string; words: string; place: Place | null; urgent: boolean };
 export type SendState = 'sending' | 'sent' | 'failed';
@@ -10,6 +10,11 @@ type Field = { key: string; label: string; secret?: boolean };
 type Service = { kind: Kind; name: string; about: string; isPublic: boolean; steps: string[]; fields: Field[]; site?: string };
 
 export const SERVICES: Service[] = [
+  {
+    kind: 'texts', name: 'Beacon texting', about: 'Texts, calls and emails everyone with no Send button. Testing only: it needs your own Beacon server.', isPublic: false,
+    steps: ['Set up the Beacon server. The steps are in apps/beacon/server/README.md.', 'Type its web address and the secret key you made.'],
+    fields: [{ key: 'server', label: 'Server address' }, { key: 'key', label: 'Secret key', secret: true }],
+  },
   {
     kind: 'bluesky', name: 'Bluesky', about: 'Posts to everyone who follows you.', isPublic: true, site: 'https://bsky.app/settings/app-passwords',
     steps: ['Open Bluesky and go to Settings, Privacy and security, App passwords.', 'Add one named Beacon and copy it. This is not your real password.', 'Type your handle and paste the app password here.'],
@@ -67,6 +72,11 @@ export function checkValues(kind: Kind, typed: Record<string, string>): { ok: tr
     if (!values.handle.includes('.')) values.handle += '.bsky.social';
     if (!/^[a-z0-9]{4}(-[a-z0-9]{4}){3}$/.test(values.password)) return bad('That is not an app password. It looks like abcd-efgh-ijkl-mnop.');
   }
+  if (kind === 'texts') {
+    values.server = `https://${values.server.replace(/^https?:\/\//i, '').replace(/\/+$/, '')}`;
+    if (!/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}$/i.test(values.server)) return bad('That is not a server address.');
+    if (values.key.length < 24) return bad('The secret key has at least 24 letters and numbers.');
+  }
   if (kind === 'discord' && !/^https:\/\/(\w+\.)?discord(app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(values.url)) return bad('That is not a Discord webhook URL.');
   if (kind === 'slack' && !/^https:\/\/hooks\.slack(-gov)?\.com\/\S+$/.test(values.url)) return bad('That is not a Slack webhook URL.');
   if (kind === 'telegram' && !/^\d+:[\w-]{30,}$/.test(values.token)) return bad('That is not a bot token. Copy the whole line from BotFather.');
@@ -82,7 +92,7 @@ export function checkValues(kind: Kind, typed: Record<string, string>): { ok: tr
 type Ask = { url: string; body?: unknown; headers?: Record<string, string> };
 const WAIT_MS = 12_000;
 
-async function ask(doFetch: typeof fetch, { url, body, headers }: Ask): Promise<unknown> {
+export async function ask(doFetch: typeof fetch, { url, body, headers }: Ask): Promise<unknown> {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), WAIT_MS);
   try {
@@ -126,6 +136,8 @@ const signIn = (v: Record<string, string>, doFetch: typeof fetch) =>
 /** Sends one message to one place. Throws if it did not go through. */
 export async function send({ kind, values: v }: Connection, m: Message, doFetch: typeof fetch = fetch): Promise<void> {
   switch (kind) {
+    case 'texts':
+      throw new Error('Beacon texting goes through texter.ts');
     case 'bluesky': {
       const { did, accessJwt } = await signIn(v, doFetch);
       const record = { $type: 'app.bsky.feed.post', text: m.words, createdAt: new Date().toISOString(), facets: linkSpots(m.words) };
@@ -182,6 +194,11 @@ export async function prepare(kind: Kind, values: Record<string, string>, doFetc
     if (kind === 'bluesky') {
       await signIn(values, doFetch);
       return { ok: true, name: `Bluesky @${values.handle}`, values };
+    }
+    if (kind === 'texts') {
+      const can = (await ask(doFetch, { url: `${values.server}/api/health`, headers: { Authorization: `Bearer ${values.key}` } })) as { texts?: boolean };
+      if (!can.texts) return { ok: false, problem: 'The server answered, but texting is not set up on it yet.' };
+      return { ok: true, name: 'Beacon texting', values };
     }
     if (kind === 'discord') {
       const hook = (await ask(doFetch, { url: values.url })) as { name?: string };

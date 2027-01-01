@@ -1,13 +1,21 @@
 // The places Beacon can post to besides your people. No phone features in here, so it can be tested.
-import { whereLines, type Place } from './alert.ts';
+import { NO_ME, cleanPhone, whereLines, whoLine, type Me, type Place } from './alert.ts';
 
 export type AppOutlet =
   | 'facebook' | 'instagram' | 'messenger' | 'tiktok' | 'snapchat' | 'x' | 'threads' | 'bluesky'
   | 'whatsapp' | 'telegram' | 'nextdoor' | 'reddit' | 'linkedin';
 export type EmailOutlet = { id: string; name: string; address: string };
-export type OutletSettings = { apps: AppOutlet[]; emails: EmailOutlet[]; publicLocation: boolean };
+/** A number to call with one tap, such as the local police or a security desk. */
+export type NumberOutlet = { id: string; name: string; phone: string };
+/** Any other website or app page. Beacon copies the words and opens it. */
+export type SiteOutlet = { id: string; name: string; url: string };
+// links: your own page or group, for the apps where Beacon copies the words.
+export type OutletSettings = {
+  apps: AppOutlet[]; links: Partial<Record<AppOutlet, string>>; sites: SiteOutlet[];
+  numbers: NumberOutlet[]; emails: EmailOutlet[]; publicLocation: boolean;
+};
 
-export const NO_OUTLETS: OutletSettings = { apps: [], emails: [], publicLocation: true };
+export const NO_OUTLETS: OutletSettings = { apps: [], links: {}, sites: [], numbers: [], emails: [], publicLocation: true };
 export const MAX_EMAILS = 50;
 
 // The location goes in every message. Public ones can be read by strangers, so a switch can leave it out there.
@@ -30,17 +38,24 @@ export const APPS: { id: AppOutlet; name: string; isPublic: boolean; how: string
   { id: 'linkedin', name: 'LinkedIn', isPublic: true, how: COPIED, copies: true },
 ];
 
-const CALL_FOR_HELP = 'I need help. If you know me, please call me or check on me now.';
+// Ideas for the setup screens. People can add any others.
+export const NUMBER_IDEAS = ['Local police', 'Sheriff', 'Fire department', 'Hospital', 'Doctor', 'Work security', 'School or campus security', 'Alarm company', 'Roadside help', 'Coast Guard'];
+export const EMAIL_IDEAS = ['News station', 'Newspaper', 'Church', 'Work', 'School', 'Lawyer', 'Neighborhood group', 'Search and rescue group'];
+
+const CALL_FOR_HELP = 'If you know me, please call me or check on me now.';
 
 /** Public posts carry the time, because people may see them hours later. */
-export function postText(place: Place | null, now: number, time: string): string {
+export function postText(place: Place | null, now: number, time: string, me: Me = NO_ME): string {
   const where = place ? `\n${whereLines(place, now, false)}` : '';
-  return `${CALL_FOR_HELP}${where}\nPosted ${time}.`;
+  // The phone number stays out of posts, because strangers can read them.
+  const who = whoLine({ ...me, phone: '' });
+  return `I need help. ${who ? `${who} ` : ''}${CALL_FOR_HELP}${where}\nPosted ${time}.`;
 }
 export const SAFE_POST = 'Update: I am safe now. Thank you for checking on me.';
 
 /** The link that opens an app, with the words filled in where the app allows it. */
-export function appLink(app: AppOutlet, words: string): string {
+export function appLink(app: AppOutlet, words: string, link?: string): string {
+  if (link) return link;
   const text = encodeURIComponent(words);
   switch (app) {
     case 'x': return `https://x.com/intent/post?text=${text}`;
@@ -84,6 +99,31 @@ export function checkEmail(
   return { ok: true, name, address };
 }
 
+export function checkLink(typed: string): string | null {
+  const text = typed.trim();
+  const url = /^https?:\/\//i.test(text) ? text.replace(/^http:/i, 'https:') : `https://${text}`;
+  return /^https:\/\/[^\s/@]+\.[^\s/@]{2,}(\/\S*)?$/.test(url) ? url : null;
+}
+
+export function checkSite(typed: { name: string; url: string }, others: SiteOutlet[]): { ok: true; name: string; url: string } | { ok: false; problem: string } {
+  const name = typed.name.trim();
+  const url = checkLink(typed.url);
+  if (!name) return { ok: false, problem: 'Add a name.' };
+  if (!url) return { ok: false, problem: 'Enter a full web address, like example.com/group.' };
+  if (others.some((o) => o.url === url)) return { ok: false, problem: 'That one is already saved.' };
+  return { ok: true, name, url };
+}
+
+export function checkNumber(typed: { name: string; phone: string }, others: NumberOutlet[]): { ok: true; name: string; phone: string } | { ok: false; problem: string } {
+  const name = typed.name.trim();
+  if (!name) return { ok: false, problem: 'Add a name.' };
+  if (/^\D*[2-9]11\D*$/.test(typed.phone)) return { ok: false, problem: '911 already has its own button. Enter a regular number with area code.' };
+  const phone = cleanPhone(typed.phone);
+  if (!phone) return { ok: false, problem: 'Enter the full phone number, with area code.' };
+  if (others.some((o) => o.phone === phone)) return { ok: false, problem: 'That number is already saved.' };
+  return { ok: true, name, phone };
+}
+
 export function outletNames(s: OutletSettings): string[] {
-  return [...APPS.filter((a) => s.apps.includes(a.id)).map((a) => a.name), ...s.emails.map((e) => e.name)];
+  return [...APPS.filter((a) => s.apps.includes(a.id)).map((a) => a.name), ...s.sites.map((x) => x.name), ...s.emails.map((e) => e.name)];
 }

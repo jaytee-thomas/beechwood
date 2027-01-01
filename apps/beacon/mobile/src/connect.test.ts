@@ -5,6 +5,7 @@ import { SERVICES, checkValues, linkSpots, prepare, secretTopic, send, sendHard,
 const place = { latitude: 34.7, longitude: -86.6, accuracyMeters: 10, at: 0 };
 const help: Message = { title: 'I need help', words: 'I need help 🆘 https://maps.google.com/?q=34.7,-86.6 now', place, urgent: true };
 const good: Record<Kind, Record<string, string>> = {
+  texts: { server: 'beacon.vercel.app/', key: 'k'.repeat(24) },
   bluesky: { handle: '@Jay', password: 'abcd-efgh-ijkl-mnop' },
   mastodon: { server: 'https://mastodon.social/@jay', token: 't' },
   discord: { url: 'https://discord.com/api/webhooks/123/abc-DEF' },
@@ -31,7 +32,7 @@ const connection = (kind: Kind): Connection => {
 };
 
 test('every service sends the words, and the location, to the right address', async () => {
-  for (const { kind } of SERVICES) {
+  for (const { kind } of SERVICES.filter((s) => s.kind !== 'texts')) {
     const { calls, doFetch } = pretend((url) => [200, url.includes('createSession') ? { did: 'did:1', accessJwt: 'jwt' } : 'ok']);
     await send(connection(kind), help, doFetch);
     const last = calls.at(-1)!;
@@ -76,7 +77,7 @@ test('wrong details are refused before saving', () => {
   const bad: [Kind, Record<string, string>][] = [
     ['bluesky', { handle: 'jay', password: 'my real password' }], ['discord', { url: 'https://evil.com/api/webhooks/1/a' }],
     ['slack', { url: 'https://discord.com/x' }], ['telegram', { token: 'abc' }], ['ntfy', { topic: 'help' }],
-    ['mastodon', { server: 'x', token: 't' }], ['hook', { url: 'http://example.com/a' }], ['discord', {}],
+    ['mastodon', { server: 'x', token: 't' }], ['hook', { url: 'http://example.com/a' }], ['discord', {}], ['texts', { server: 'https://x.vercel.app', key: 'short' }],
   ];
   for (const [kind, values] of bad) assert.equal(checkValues(kind, values).ok, false, kind);
   assert.match(secretTopic(), /^beacon-[a-z0-9]{24}$/);

@@ -36,6 +36,7 @@ test('the text is honest about where the location came from', () => {
   const now = 10_000_000;
   const place = { latitude: 34.7, longitude: -86.6, accuracyMeters: 10, at: now };
   assert.match(helpText(place, now, '9:41 PM'), /^I need help\. I am here:\nGPS 34\.700000, -86\.600000 \(within 33 ft\)\nhttps:\/\/maps\.google\.com\/\?q=34\.700000,-86\.600000\nPlease call me now\. Sent 9:41 PM/);
+  assert.match(helpText(place, now, 'x', { name: 'Jay', phone: '+12565550142', notes: 'Asthma' }), /This is Jay, \(256\) 555-0142\. Please call me now\. Sent x\.\nAbout me: Asthma$/);
   assert.match(helpText({ ...place, at: now - 12 * 60000 }, now, ''), /I was here 12 minutes ago/);
   assert.match(helpText(null, now, ''), /could not find my location/);
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { APPS, appLink, checkEmail, emailLink, postText } from './outlets.ts';
+import { APPS, appLink, checkEmail, checkLink, checkNumber, emailLink, postText } from './outlets.ts';
 
 const place = { latitude: 34.7, longitude: -86.6, accuracyMeters: 10, at: 0 };
 
@@ -12,7 +12,7 @@ test('a post leaves the location out unless it is given one, and always says whe
 });
 
 test('every post fits the shortest limit (X, 280)', () => {
-  assert.ok(postText(place, 600 * 60000, 'Wed, Dec 30, 2026, 10:41 PM CST').length <= 280);
+  assert.ok(postText(place, 600 * 60000, 'Wed, Dec 30, 2026, 10:41 PM CST', { name: 'A'.repeat(40), phone: '', notes: '' }).length <= 280);
 });
 
 test('words survive the trip into each link', () => {
@@ -35,4 +35,19 @@ test('email addresses are checked, and cannot add extra people or fields', () =>
   const ok = (address: string) => checkEmail({ name: 'Church', address }, []).ok;
   assert.ok(ok(' desk@example.com '));
   for (const bad of ['', 'desk', 'desk@example', 'a@b.com,c@d.com', 'a@b.com?bcc=c@d.com']) assert.equal(ok(bad), false, bad);
+});
+
+test('a public post has the name, but never the phone number or notes', () => {
+  const post = postText(place, 0, 'now', { name: 'Jay', phone: '+12565550142', notes: 'Asthma' });
+  assert.match(post, /This is Jay\./);
+  assert.doesNotMatch(post, /555|Asthma/);
+});
+
+test('numbers and links are checked', () => {
+  const ok = (phone: string) => checkNumber({ name: 'Police', phone }, []).ok;
+  assert.ok(ok('(256) 555-0100'));
+  for (const bad of ['911', '9-1-1', '555-0100', '']) assert.equal(ok(bad), false, bad);
+  assert.equal(checkLink('facebook.com/groups/5'), 'https://facebook.com/groups/5');
+  for (const bad of ['', 'facebook', 'javascript:alert(1)', 'tel:911', 'a b.com']) assert.equal(checkLink(bad), null, bad);
+  assert.equal(appLink('facebook', 'x', 'https://facebook.com/groups/5'), 'https://facebook.com/groups/5');
 });
