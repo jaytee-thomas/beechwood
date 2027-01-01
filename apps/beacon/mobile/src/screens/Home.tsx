@@ -7,10 +7,10 @@ import { amber, font, forest, useTheme } from '../theme';
 import { Where } from '../Where';
 import { Button, Initial, Lighthouse, LinkButton, Panel, Title, Words } from '../ui';
 
-export function Home({ people, outlets, record, access, onAlert, onPeople, onOutlets, onRecording, onVoice, onLocation, place, connected, onConnect, onHelplines, numbers, onNumbers, onYou, onSetup, sendsItself, onNoTap, notInShortcut }: {
+export function Home({ people, outlets, record, access, onAlert, onPeople, onOutlets, onRecording, onVoice, onLocation, place, connected, onConnect, onHelplines, numbers, onNumbers, onYou, onSetup, sendsItself, onNoTap, notInShortcut, onPrivacy }: {
   people: Person[]; outlets: string[]; record: RecordSettings; access: LocationAccess; onAlert: () => void; onPeople: () => void; onOutlets: () => void; onRecording: () => void; onVoice: () => void; onLocation: () => void; place: Place | null; connected: string[]; onConnect: () => void; onHelplines: () => void;
   numbers: string[]; onNumbers: () => void; onYou: () => void; onSetup: (() => void) | null; sendsItself: boolean;
-  onNoTap: (() => void) | null; notInShortcut: Person[];
+  onPrivacy: () => void; onNoTap: (() => void) | null; notInShortcut: Person[];
 }) {
   const t = useTheme();
   const edge = useSafeAreaInsets();
@@ -146,6 +146,7 @@ export function Home({ people, outlets, record, access, onAlert, onPeople, onOut
         </Panel>
       )}
       <Words style={{ color: t.muted, fontSize: 14, lineHeight: 20, textAlign: 'center' }}>Beacon version {app.expo.version}</Words>
+      <View style={{ alignSelf: 'center' }}><LinkButton label="Privacy" onPress={onPrivacy} /></View>
     </ScrollView>
   );
 }

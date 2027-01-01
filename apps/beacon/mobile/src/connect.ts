@@ -7,11 +7,11 @@ export type Message = { title: string; words: string; place: Place | null; urgen
 export type SendState = 'sending' | 'sent' | 'failed';
 
 type Field = { key: string; label: string; secret?: boolean };
-type Service = { kind: Kind; name: string; about: string; isPublic: boolean; steps: string[]; fields: Field[]; site?: string };
+type Service = { kind: Kind; name: string; about: string; isPublic: boolean; testing?: true; steps: string[]; fields: Field[]; site?: string };
 
 export const SERVICES: Service[] = [
   {
-    kind: 'texts', name: 'Beacon texting', about: 'Texts, calls and emails everyone with no Send button. Testing only: it needs your own Beacon server.', isPublic: false,
+    kind: 'texts', testing: true, name: 'Beacon texting', about: 'Texts, calls and emails everyone with no Send button. Testing only: it needs your own Beacon server.', isPublic: false,
     steps: ['Set up the Beacon server. The steps are in apps/beacon/server/README.md.', 'Type its web address and the secret key you made.'],
     fields: [{ key: 'server', label: 'Server address' }, { key: 'key', label: 'Secret key', secret: true }],
   },
@@ -51,6 +51,8 @@ export const SERVICES: Service[] = [
     fields: [{ key: 'url', label: 'Webhook address', secret: true }],
   },
 ];
+// The server has one shared key, so it is not offered in the app that goes to the stores.
+export const OFFERED = SERVICES.filter((s) => !s.testing);
 export const serviceOf = (kind: Kind) => SERVICES.find((s) => s.kind === kind)!;
 
 /** A name nobody can guess, because anyone who knows it can read the alerts. */

@@ -91,5 +91,9 @@ export function removeSaved(startedAt: number): boolean {
   }
 }
 
+export function removeAllSaved(): void {
+  if (works && root().exists) root().delete();
+}
+
 /** The address a texting app can read. Android needs a special kind. */
 export const readable = (uri: string) => (Platform.OS === 'android' ? new File(uri).contentUri : uri);

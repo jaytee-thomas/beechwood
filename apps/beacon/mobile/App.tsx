@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NO_ME, NO_RECORDING, SAFE_TEXT, betterPlace, helpText, isExact, isOld, mergeResult, metersApart, whereLines, showTime, type ActiveAlert, type Me, type Person, type Place, type RecordSettings } from './src/alert';
-import { beginEvidence, listSaved, onCollected, logPlace, readable } from './src/evidence';
+import { beginEvidence, listSaved, onCollected, removeAllSaved, logPlace, readable } from './src/evidence';
 import { NO_OUTLETS, SAFE_POST, outletNames, postText, type OutletSettings } from './src/outlets';
 import { findAddress, followPlace, locationAccess, openText, turnOnLocation, type LocationAccess } from './src/phone';
 import { After } from './src/screens/After';
@@ -19,6 +19,7 @@ import { Numbers } from './src/screens/Numbers';
 import { Outlets } from './src/screens/Outlets';
 import { People } from './src/screens/People';
 import { Recording } from './src/screens/Recording';
+import { Privacy } from './src/screens/Privacy';
 import { Ready } from './src/screens/Ready';
 import { Setup } from './src/screens/Setup';
 import { Steps } from './src/screens/Steps';
@@ -28,14 +29,14 @@ import { canUseShortcut, isOurOwnStart, runShortcut } from './src/shortcut';
 import { OLD_SHORTCUT, SHORTCUT_NAME, type SavedShortcut } from './src/shortcutLink';
 import { startSound, stopSound } from './src/sound';
 import { Voice } from './src/screens/Voice';
-import { loadAlert, loadAutoStart, loadMe, loadSetupDone, loadShortcut, saveMe, saveSetupDone, saveShortcut, loadOutlets, loadPeople, loadRecord, saveAlert, saveAutoStart, saveOutlets, savePeople, saveRecord } from './src/storage';
+import { eraseSettings, loadAlert, loadAutoStart, loadMe, loadSetupDone, loadShortcut, saveMe, saveSetupDone, saveShortcut, loadOutlets, loadPeople, loadRecord, saveAlert, saveAutoStart, saveOutlets, savePeople, saveRecord } from './src/storage';
 import { sendClips } from './src/upload';
 import { useTheme } from './src/theme';
 import { addConnection, loadConnections, removeConnection } from './src/vault';
 import { onVoiceStart } from './src/voice';
 import { stopVideo } from './src/VideoRecorder';
 
-type Screen = 'home' | 'people' | 'outlets' | 'recording' | 'voice' | 'connect' | 'helplines' | 'numbers' | 'you' | 'noTap' | 'countdown';
+type Screen = 'home' | 'people' | 'outlets' | 'recording' | 'voice' | 'connect' | 'helplines' | 'numbers' | 'you' | 'noTap' | 'privacy' | 'countdown';
 
 export default function App() {
   const t = useTheme();
@@ -411,6 +412,33 @@ export default function App() {
     }
   };
 
+  const eraseAll = async () => {
+    try {
+      for (const c of connectionsNow.current) await removeConnection(c.id);
+      removeAllSaved();
+      await eraseSettings();
+    } catch {
+      return false;
+    }
+    // Start over, as if Beacon was just installed. New settings objects, so nothing old is left behind.
+    connectionsNow.current = [];
+    setConnections([]);
+    outletsNow.current = await loadOutlets();
+    setOutlets(outletsNow.current);
+    recordNow.current = NO_RECORDING;
+    setRecord(NO_RECORDING);
+    shortcutNow.current = null;
+    setShortcut(null);
+    meNow.current = NO_ME;
+    setMe(NO_ME);
+    setPeople([]);
+    setAutoStart(false);
+    setSetupDone(false);
+    setScreen('home');
+    setStep(1);
+    return true;
+  };
+
   const keepMe = async (next: Me) => {
     meNow.current = next;
     setMe(next);
@@ -501,10 +529,12 @@ export default function App() {
               : rest === 4 ? <Numbers settings={outlets} onSave={keepOutlets} onBack={() => {}} inSetup />
               : rest === 5 ? <Connect connections={connections} onAdd={keepConnection} onRemove={dropConnection} people={people} me={me} onBack={() => {}} inSetup />
               : rest === 6 ? <Outlets settings={outlets} onSave={keepOutlets} onBack={() => {}} inSetup />
-              : <Ready people={people} connected={accountNames} clipsTo={clipsTo} byServer={byServer} byShortcut={!!shortcut} outlets={outlets} record={record} access={access} />}
+              : <Ready people={people} connected={accountNames} clipsTo={clipsTo} byServer={byServer} byShortcut={!!shortcut} outlets={outlets} record={record} access={access} words={wordsToPost(false)} />}
           </Steps>
         ) : screen === 'noTap' ? (
           <NoTap people={people} on={shortcut?.name === SHORTCUT_NAME} onSave={keepShortcut} onBack={() => setScreen('home')} />
+        ) : screen === 'privacy' ? (
+          <Privacy onErase={eraseAll} onBack={() => setScreen('home')} />
         ) : screen === 'numbers' ? (
           <Numbers settings={outlets} onSave={keepOutlets} onBack={() => setScreen('home')} />
         ) : screen === 'you' ? (
@@ -529,6 +559,7 @@ export default function App() {
           />
         ) : (
           <Home
+            onPrivacy={() => setScreen('privacy')}
             people={people} outlets={outletNames(outlets)} record={record} access={access} place={place} connected={connections.map((c) => c.name)} sendsItself={sendsItself} onNoTap={canUseShortcut ? () => setScreen('noTap') : null} notInShortcut={shortcut && !byServer ? people.filter((p) => !shortcut.phones.includes(p.phone)) : []} onConnect={() => setScreen('connect')} numbers={outlets.numbers.map((n) => n.name)} onNumbers={() => setScreen('numbers')} onYou={() => setScreen('you')} onSetup={setupDone ? null : () => setStep(2)} onHelplines={() => setScreen('helplines')} onAlert={startCountdown} onPeople={() => setScreen('people')} onOutlets={() => setScreen('outlets')} onRecording={() => setScreen('recording')} onVoice={() => setScreen('voice')}
             onLocation={async () => setAccess(await turnOnLocation(access))}
           />

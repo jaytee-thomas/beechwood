@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Linking, Platform, ScrollView, Share, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SERVICES, checkValues, prepare, secretTopic, sendHard, serviceOf, type Connection, type Kind } from '../connect';
+import { OFFERED, checkValues, prepare, secretTopic, sendHard, serviceOf, type Connection, type Kind } from '../connect';
 import { TEST_TEXT, type Me, type Person } from '../alert';
 import { fromBeacon, sendAll } from '../texter';
 import { amber, font, forest, useTheme } from '../theme';
@@ -110,7 +110,7 @@ export function Connect({ connections, onAdd, onRemove, onBack, inSetup, people,
               </Panel>
             )}
             <Panel style={{ paddingVertical: 4 }}>
-              {SERVICES.map((s, i) => (
+              {OFFERED.map((s, i) => (
                 <View key={s.kind} style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 76, paddingVertical: 10 }, i > 0 && line]}>
                   <View style={{ flex: 1 }}>
                     <Words style={{ fontFamily: font.bold, fontSize: 19 }}>{s.name}</Words>

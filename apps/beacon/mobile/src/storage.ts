@@ -60,6 +60,12 @@ const AUTO_START = 'beacon.autoStart';
 export const loadAutoStart = async () => (await read<boolean>(AUTO_START)) === true;
 export const saveAutoStart = (on: boolean) => AsyncStorage.setItem(AUTO_START, JSON.stringify(on));
 
+/** Only touches what Beacon saved. */
+export async function eraseSettings(): Promise<void> {
+  const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith('beacon.'));
+  await Promise.all(keys.map((k) => AsyncStorage.removeItem(k)));
+}
+
 const RECORD = 'beacon.record';
 export async function loadRecord(): Promise<RecordSettings> {
   const r = await read<Partial<RecordSettings>>(RECORD);

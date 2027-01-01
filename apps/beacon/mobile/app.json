@@ -2,7 +2,7 @@
   "expo": {
     "name": "Beacon",
     "slug": "beechwood-beacon",
-    "version": "1.1.2",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -12,6 +12,40 @@
       "supportsTablet": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
+      },
+      "privacyManifests": {
+        "NSPrivacyTracking": false,
+        "NSPrivacyTrackingDomains": [],
+        "NSPrivacyCollectedDataTypes": [],
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "CA92.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "C617.1",
+              "0A2A.1",
+              "3B52.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryDiskSpace",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "E174.1",
+              "85F4.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "35F9.1"
+            ]
+          }
+        ]
       }
     },
     "android": {
@@ -32,7 +66,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Beacon adds your location to the text you send your people when you need help.",
+          "locationWhenInUsePermission": "Beacon shows you where you are, and puts your location in the alerts you send to your people and the accounts you connect.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "motionUsagePermission": false,
@@ -42,7 +76,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Beacon records sound during an alert you start, and saves it on your phone.",
+          "microphonePermission": "Beacon records sound during an alert you start. It is saved on your phone, and sent to accounts you connect if you choose that.",
           "enableBackgroundRecording": true,
           "enableBackgroundPlayback": false
         }
@@ -50,8 +84,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Beacon records video during an alert you start, and saves it on your phone.",
-          "microphonePermission": "Beacon records sound during an alert you start, and saves it on your phone.",
+          "cameraPermission": "Beacon records video during an alert you start. It is saved on your phone, and sent to accounts you connect if you choose that.",
+          "microphonePermission": "Beacon records sound during an alert you start. It is saved on your phone, and sent to accounts you connect if you choose that.",
           "recordAudioAndroid": true,
           "barcodeScannerEnabled": false
         }

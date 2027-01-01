@@ -7,8 +7,8 @@ import type { LocationAccess } from '../phone';
 import { font, useTheme } from '../theme';
 import { How, Panel, Title, Words } from '../ui';
 
-export function Ready({ people, byServer, byShortcut, connected, clipsTo, outlets, record, access }: {
-  people: Person[]; byServer: boolean; byShortcut: boolean; connected: string[]; clipsTo: string; outlets: OutletSettings; record: RecordSettings; access: LocationAccess;
+export function Ready({ people, byServer, byShortcut, connected, clipsTo, outlets, record, access, words }: {
+  people: Person[]; byServer: boolean; byShortcut: boolean; connected: string[]; clipsTo: string; words: string; outlets: OutletSettings; record: RecordSettings; access: LocationAccess;
 }) {
   const t = useTheme();
   const edge = useSafeAreaInsets();
@@ -33,6 +33,11 @@ export function Ready({ people, byServer, byShortcut, connected, clipsTo, outlet
           {g.lines.map((l) => <Words key={l} style={{ fontFamily: font.bold }}>{l}</Words>)}
         </Panel>
       ))}
+      <Panel style={{ gap: 6 }}>
+        <Words accessibilityRole="header" style={{ fontFamily: font.bold }}>What your people will read</Words>
+        <Words style={{ color: t.muted }}>It comes from you, and looks like this:</Words>
+        <Words>{words}</Words>
+      </Panel>
     </ScrollView>
   );
 }
