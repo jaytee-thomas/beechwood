@@ -56,7 +56,14 @@
           "barcodeScannerEnabled": false
         }
       ],
-      "./plugins/withSiri"
+      "./plugins/withSiri",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
+      "expo-mail-composer"
     ],
     "scheme": "beacon"
   }

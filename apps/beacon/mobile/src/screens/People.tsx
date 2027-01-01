@@ -40,7 +40,7 @@ export function People({ people, onSave, onBack }: { people: Person[]; onSave: (
         <View style={{ alignSelf: 'flex-start', paddingHorizontal: 8 }}><LinkButton label="Back" onPress={onBack} /></View>
         <View style={{ paddingHorizontal: 8, gap: 8 }}>
           <Title>Your people</Title>
-          <Words style={{ color: t.muted }}>Pick up to {MAX_PEOPLE} people who will answer.</Words>
+          <Words style={{ color: t.muted }}>Add everyone who would come looking for you, up to {MAX_PEOPLE}. They get one group text and can see each other's numbers.</Words>
         </View>
         {people.length > 0 && (
           <Panel style={{ paddingVertical: 4 }}>

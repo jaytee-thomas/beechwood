@@ -6,8 +6,8 @@ import { amber, font, forest, useTheme } from '../theme';
 import { Where } from '../Where';
 import { Button, Initial, Lighthouse, LinkButton, Panel, Title, Words } from '../ui';
 
-export function Home({ people, outlets, record, access, onAlert, onPeople, onOutlets, onRecording, onVoice, onLocation, place }: {
-  people: Person[]; outlets: string[]; record: RecordSettings; access: LocationAccess; onAlert: () => void; onPeople: () => void; onOutlets: () => void; onRecording: () => void; onVoice: () => void; onLocation: () => void; place: Place | null;
+export function Home({ people, outlets, record, access, onAlert, onPeople, onOutlets, onRecording, onVoice, onLocation, place, connected, onConnect, onHelplines }: {
+  people: Person[]; outlets: string[]; record: RecordSettings; access: LocationAccess; onAlert: () => void; onPeople: () => void; onOutlets: () => void; onRecording: () => void; onVoice: () => void; onLocation: () => void; place: Place | null; connected: string[]; onConnect: () => void; onHelplines: () => void;
 }) {
   const t = useTheme();
   const edge = useSafeAreaInsets();
@@ -23,6 +23,7 @@ export function Home({ people, outlets, record, access, onAlert, onPeople, onOut
         <Lighthouse size={34} />
         <Words style={{ fontFamily: font.heavy, fontSize: 21, lineHeight: 26 }}>Beacon</Words>
         <View style={{ flex: 1 }} />
+        <LinkButton label="Help lines" onPress={onHelplines} />
         <LinkButton label="Voice" name="Start by voice" onPress={onVoice} />
       </View>
       <Title center>{ready ? 'Need your people?' : 'Who should we text?'}</Title>
@@ -43,7 +44,7 @@ export function Home({ people, outlets, record, access, onAlert, onPeople, onOut
           </View>
         </View>
         <Words style={{ color: t.muted, textAlign: 'center' }}>
-          {ready ? 'You get 3 seconds to cancel,\nthen tap Send.' : 'Pick up to 3 people who will answer.'}
+          {ready ? 'You get 3 seconds to cancel,\nthen tap Send.' : 'Pick people who will answer.'}
         </Words>
       </View>
       {ready && access !== 'on' && (
@@ -74,16 +75,24 @@ export function Home({ people, outlets, record, access, onAlert, onPeople, onOut
             <LinkButton label="Edit" name="Edit your people" onPress={onPeople} />
           </View>
           <View style={styles.faces}>
-            {people.map((p) => (
+            {people.slice(0, people.length > 8 ? 7 : 8).map((p) => (
               <View key={p.id} style={styles.face}>
                 <Initial name={p.name} />
                 <Words numberOfLines={1} style={{ fontFamily: font.bold, fontSize: 15, lineHeight: 20 }}>{p.name}</Words>
               </View>
             ))}
+            {people.length > 8 && <Words style={{ fontFamily: font.bold, alignSelf: 'center' }}>and {people.length - 7} more</Words>}
           </View>
           <View style={[styles.row, { marginTop: 6 }]}>
-            <Words numberOfLines={2} style={{ flex: 1, fontSize: 16, lineHeight: 21 }}>
-              <Words style={{ fontFamily: font.bold, fontSize: 16, lineHeight: 21 }}>Then post to </Words>
+            <Words numberOfLines={3} style={{ flex: 1, fontSize: 16, lineHeight: 21 }}>
+              <Words style={{ fontFamily: font.bold, fontSize: 16, lineHeight: 21 }}>Posts by itself to </Words>
+              {connected.length ? connected.join(', ') : 'nowhere yet'}
+            </Words>
+            <LinkButton label={connected.length ? 'Edit' : 'Connect'} name="Edit connected accounts" onPress={onConnect} />
+          </View>
+          <View style={styles.row}>
+            <Words numberOfLines={3} style={{ flex: 1, fontSize: 16, lineHeight: 21 }}>
+              <Words style={{ fontFamily: font.bold, fontSize: 16, lineHeight: 21 }}>Then one tap each </Words>
               {outlets.length ? outlets.join(', ') : 'nowhere yet'}
             </Words>
             <LinkButton label={outlets.length ? 'Edit' : 'Add'} name="Edit where you post" onPress={onOutlets} />
@@ -102,10 +111,10 @@ export function Home({ people, outlets, record, access, onAlert, onPeople, onOut
 
 const styles = StyleSheet.create({
   page: { flexGrow: 1, paddingHorizontal: 16, gap: 14 },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 8 },
   middle: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
   round: { borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  faces: { flexDirection: 'row', gap: 18 },
+  faces: { flexDirection: 'row', flexWrap: 'wrap', gap: 18, rowGap: 10 },
   face: { alignItems: 'center', gap: 6, maxWidth: 88 },
 });

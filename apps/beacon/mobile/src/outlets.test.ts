@@ -17,10 +17,16 @@ test('every post fits the shortest limit (X, 280)', () => {
 
 test('words survive the trip into each link', () => {
   const words = 'Help & call me #now\nq=1,2';
-  for (const { id } of APPS.filter((a) => a.id !== 'facebook')) {
+  for (const { id } of APPS.filter((a) => !a.copies && a.id !== 'telegram' && a.id !== 'nextdoor')) {
     assert.equal(new URL(appLink(id, words)).searchParams.get('text'), words, id);
   }
-  const mail = new URL(emailLink('desk@example.com', 'I need help', words));
+  assert.equal(new URL(appLink('nextdoor', words)).searchParams.get('body'), words);
+  const telegram = new URL(appLink('telegram', postText(place, 0, 'now'))).searchParams;
+  assert.match(telegram.get('url')!, /^https:\/\/maps/);
+  assert.match(telegram.get('text')!, /GPS 34\.700000/);
+  const many = new URL(emailLink(['a@b.com', 'c@d.com'], 'Help', words));
+  assert.equal(many.searchParams.get('bcc'), 'a@b.com,c@d.com');
+  const mail = new URL(emailLink(['desk@example.com'], 'I need help', words));
   assert.equal(mail.pathname, 'desk@example.com');
   assert.equal(mail.searchParams.get('body'), words);
 });

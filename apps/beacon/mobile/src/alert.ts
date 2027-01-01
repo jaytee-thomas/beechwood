@@ -1,5 +1,7 @@
 // The rules of Beacon, with no phone features in here, so they can be tested on a computer.
 
+import type { SendState } from './connect.ts';
+
 export type Person = { id: string; name: string; phone: string };
 export type Place = { latitude: number; longitude: number; accuracyMeters: number | null; at: number; address?: string };
 
@@ -8,11 +10,12 @@ export type Place = { latitude: number; longitude: number; accuracyMeters: numbe
 //   unavailable: this device can't open a text (an iPad without texting, for example)
 export type TextResult = 'opening' | 'sent' | 'cancelled' | 'unknown' | 'unavailable';
 // stopped: the person stopped the recording.
+// auto: how each connected account is doing.
 // located: the text opened with an exact location in it.
 // posted: the outlets opened during this alert, so they can get an "I'm safe" update too.
-export type ActiveAlert = { startedAt: number; result: TextResult; posted?: string[]; stopped?: boolean; located?: boolean };
+export type ActiveAlert = { startedAt: number; result: TextResult; posted?: string[]; stopped?: boolean; located?: boolean; auto?: Record<string, SendState> };
 
-export const MAX_PEOPLE = 3;
+export const MAX_PEOPLE = 20;
 export const COUNTDOWN_SECONDS = 3;
 
 /** Turns what was typed into a number the phone can text, or null if it isn't a full number. */
@@ -49,9 +52,10 @@ export function checkPerson(
   return { ok: true, name, phone };
 }
 
-/** "Mom", "Mom and Dre", "Mom, Dre and Renee" */
+/** "Mom", "Mom and Dre", "Mom, Dre and Renee", "Mom, Dre, Renee and 4 more" */
 export function joinNames(people: Person[]): string {
   const names = people.map((p) => p.name);
+  if (names.length > 4) return `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`;
   if (names.length < 2) return names.join('');
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }

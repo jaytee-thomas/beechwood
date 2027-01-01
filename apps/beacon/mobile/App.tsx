@@ -1,26 +1,31 @@
 import { Archivo_500Medium, Archivo_700Bold, Archivo_800ExtraBold, useFonts } from '@expo-google-fonts/archivo';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, View } from 'react-native';
+import { AppState, BackHandler, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { NO_RECORDING, SAFE_TEXT, betterPlace, helpText, isExact, mergeResult, metersApart, showTime, type ActiveAlert, type Person, type Place, type RecordSettings } from './src/alert';
+import { NO_RECORDING, SAFE_TEXT, betterPlace, helpText, isExact, mergeResult, metersApart, whereLines, showTime, type ActiveAlert, type Person, type Place, type RecordSettings } from './src/alert';
 import { beginEvidence, listSaved, logPlace, readable } from './src/evidence';
-import { NO_OUTLETS, outletNames, postText, type OutletSettings } from './src/outlets';
+import { NO_OUTLETS, SAFE_POST, outletNames, postText, type OutletSettings } from './src/outlets';
 import { findAddress, followPlace, locationAccess, openText, turnOnLocation, type LocationAccess } from './src/phone';
 import { After } from './src/screens/After';
+import { sendHard, serviceOf, type Connection, type SendState } from './src/connect';
+import { Connect } from './src/screens/Connect';
 import { Countdown } from './src/screens/Countdown';
+import { Helplines } from './src/screens/Helplines';
 import { Home } from './src/screens/Home';
 import { Outlets } from './src/screens/Outlets';
 import { People } from './src/screens/People';
 import { Recording } from './src/screens/Recording';
+import { Setup } from './src/screens/Setup';
 import { startSound, stopSound } from './src/sound';
 import { Voice } from './src/screens/Voice';
 import { loadAlert, loadAutoStart, loadOutlets, loadPeople, loadRecord, saveAlert, saveAutoStart, saveOutlets, savePeople, saveRecord } from './src/storage';
 import { useTheme } from './src/theme';
+import { addConnection, loadConnections, removeConnection } from './src/vault';
 import { onVoiceStart } from './src/voice';
 import { stopVideo } from './src/VideoRecorder';
 
-type Screen = 'home' | 'people' | 'outlets' | 'recording' | 'voice' | 'countdown';
+type Screen = 'home' | 'people' | 'outlets' | 'recording' | 'voice' | 'connect' | 'helplines' | 'setup' | 'countdown';
 
 export default function App() {
   const t = useTheme();
@@ -33,6 +38,8 @@ export default function App() {
   const [autoStart, setAutoStart] = useState(false);
   const [alert, setAlertState] = useState<ActiveAlert | null>(null);
   const [access, setAccess] = useState<LocationAccess>('ask');
+  const [connections, setConnections] = useState<Connection[]>([]);
+  const connectionsNow = useRef<Connection[]>([]);
   const outletsNow = useRef(NO_OUTLETS);
   const recordNow = useRef(NO_RECORDING);
   const alertNow = useRef<ActiveAlert | null>(null);
@@ -66,6 +73,7 @@ export default function App() {
       if (best === bestPlace.current) return;
       bestPlace.current = best;
       setPlace(currentPlace());
+      tellThemWeMoved.current();
       // Look up the street address again after moving, but not too often.
       const now = Date.now();
       if (now - lookedUpAt.current < 10_000 || (address.current && metersApart(address.current.place, best) < 20)) return;
@@ -102,8 +110,8 @@ export default function App() {
   // Pick up where we left off, even if the phone closed Beacon during an alert.
   useEffect(() => {
     (async () => {
-      const [savedPeople, savedOutlets, savedRecord, savedAlert, savedAccess, savedAuto] = await Promise.all([
-        loadPeople(), loadOutlets(), loadRecord(), loadAlert(), locationAccess(), loadAutoStart(),
+      const [savedPeople, savedOutlets, savedRecord, savedAlert, savedAccess, savedAuto, savedConnections] = await Promise.all([
+        loadPeople(), loadOutlets(), loadRecord(), loadAlert(), locationAccess(), loadAutoStart(), loadConnections(),
       ]);
       recordNow.current = savedRecord;
       setRecord(savedRecord);
@@ -111,8 +119,13 @@ export default function App() {
       setOutlets(savedOutlets);
       setPeople(savedPeople);
       setAccess(savedAccess);
+      connectionsNow.current = savedConnections;
+      setConnections(savedConnections);
+      if (!savedPeople.length) setScreen('setup');
       if (savedAlert) {
-        setAlert(savedAlert.result === 'opening' ? { ...savedAlert, result: 'unknown' } : savedAlert);
+        // Anything that was mid-way when the phone closed Beacon may not have gone out.
+        const auto = Object.fromEntries(Object.entries(savedAlert.auto ?? {}).map(([id, s]) => [id, s === 'sending' ? 'failed' as const : s]));
+        setAlert({ ...savedAlert, auto, result: savedAlert.result === 'opening' ? 'unknown' : savedAlert.result });
         if (savedRecord.sound && !savedAlert.stopped) startSound(savedAlert.startedAt);
       }
       setAutoStart(savedAuto);
@@ -163,7 +176,7 @@ export default function App() {
   // The Android back button goes home, and cancels the countdown.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (alertNow.current || screen === 'home') return false;
+      if (screen === 'home' || screen === 'setup' || (alertNow.current && screen !== 'helplines')) return false;
       setScreen('home');
       return true;
     });
@@ -177,6 +190,8 @@ export default function App() {
     setFinding(true);
     await waitForPlace();
     setFinding(false);
+    // Connected accounts go out now, while the text waits for a tap on Send.
+    if (alertNow.current?.startedAt === current.startedAt && !alertNow.current.auto) postByItself();
     // They may have tapped I'm safe while we were looking.
     if (alertNow.current?.startedAt !== current.startedAt) {
       texting.current = false;
@@ -188,6 +203,43 @@ export default function App() {
     texting.current = false;
     if (alertNow.current?.startedAt === current.startedAt) {
       setAlert({ ...alertNow.current, result: mergeResult(alertNow.current.result, result), located: alertNow.current.located || (isExact(here, now) && result !== 'cancelled') });
+    }
+  };
+
+  const lastTold = useRef<{ place: Place | null; at: number } | null>(null);
+  /** Sends to every connected account at the same time, with no taps. */
+  const postByItself = (only?: string[]) => {
+    const current = alertNow.current;
+    if (!current) return;
+    const now = Date.now();
+    const here = currentPlace();
+    lastTold.current = { place: here, at: now };
+    const mark = (id: string, state: SendState) => {
+      const a = alertNow.current;
+      if (a?.startedAt === current.startedAt) setAlert({ ...a, auto: { ...a.auto, [id]: state } });
+    };
+    for (const c of connectionsNow.current) {
+      if (only && !only.includes(c.id)) continue;
+      const shown = serviceOf(c.kind).isPublic && !outletsNow.current.publicLocation ? null : here;
+      mark(c.id, 'sending');
+      sendHard(c, { title: 'I need help', words: postText(shown, now, showTime(now)), place: shown, urgent: true }).then((ok) => mark(c.id, ok ? 'sent' : 'failed'));
+    }
+  };
+  // Connected accounts get the new location by themselves: once it becomes exact, and then
+  // every 5 minutes at most while the person keeps moving.
+  const tellThemWeMoved = useRef(() => {});
+  tellThemWeMoved.current = () => {
+    const told = lastTold.current;
+    const here = currentPlace();
+    const now = Date.now();
+    if (!alertNow.current || !told || !here || !isExact(here, now)) return;
+    const better = !isExact(told.place, told.place?.at ?? 0);
+    const moved = !!told.place && metersApart(told.place, here) > 150 && now - told.at > 5 * 60_000;
+    if (!better && !moved) return;
+    lastTold.current = { place: here, at: now };
+    for (const c of connectionsNow.current) {
+      if (serviceOf(c.kind).isPublic && !outletsNow.current.publicLocation) continue;
+      sendHard(c, { title: 'My location now', words: `I still need help. ${whereLines(here, now, false)}\nPosted ${showTime(now)}.`, place: here, urgent: true });
     }
   };
 
@@ -210,6 +262,13 @@ export default function App() {
   const safe = async (tellThem: boolean) => {
     // If they close the "I'm safe" text without sending it, Beacon stays on.
     if (tellThem && (await openText(people, SAFE_TEXT)) === 'cancelled') return;
+    if (tellThem) {
+      const reached = alertNow.current?.auto ?? {};
+      for (const c of connectionsNow.current) {
+        if (reached[c.id]) sendHard(c, { title: 'I am safe now', words: SAFE_POST, place: null, urgent: false });
+      }
+    }
+    lastTold.current = null;
     await Promise.all([stopSound(), stopVideo()]);
     await setAlert(null);
   };
@@ -243,6 +302,27 @@ export default function App() {
     setRecord(next);
     try {
       await saveRecord(next);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const keepConnection = async (next: Connection) => {
+    try {
+      await addConnection(next);
+      connectionsNow.current = [...connectionsNow.current, next];
+      setConnections(connectionsNow.current);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const dropConnection = async (id: string) => {
+    try {
+      await removeConnection(id);
+      connectionsNow.current = connectionsNow.current.filter((c) => c.id !== id);
+      setConnections(connectionsNow.current);
       return true;
     } catch {
       return false;
@@ -284,15 +364,23 @@ export default function App() {
       <StatusBar style={counting || !t.isDark ? 'dark' : 'light'} />
       <View style={{ flex: 1, backgroundColor: t.ground }}>
         {alert ? (
-          <After people={people} alert={alert} outlets={outlets} words={wordsToPost} record={record} onStop={stopRecording} onSendSound={sendSound} onPosted={markPosted} onText={text} place={place} finding={finding} onHurry={() => { hurry.current = true; }} onSafe={safe} />
+          <After people={people} alert={alert} outlets={outlets} words={wordsToPost} record={record} onStop={stopRecording} onSendSound={sendSound} onPosted={markPosted} onText={text} place={place} finding={finding} onHurry={() => { hurry.current = true; }} connections={connections} onRetry={() => postByItself(Object.keys(alert.auto ?? {}).filter((id) => alert.auto?.[id] === 'failed'))} onHelplines={() => setScreen('helplines')} onSafe={safe} />
         ) : counting ? (
-          <Countdown people={people} place={place} onDone={countdownDone} onCancel={() => setScreen('home')} />
+          <Countdown people={people} auto={connections.map((c) => c.name)} place={place} onDone={countdownDone} onCancel={() => setScreen('home')} />
         ) : screen === 'people' ? (
           <People people={people} onSave={keepPeople} onBack={() => setScreen('home')} />
         ) : screen === 'outlets' ? (
           <Outlets settings={outlets} onSave={keepOutlets} onBack={() => setScreen('home')} />
         ) : screen === 'recording' ? (
           <Recording settings={record} onSave={keepRecord} onBack={() => setScreen('home')} />
+        ) : screen === 'helplines' ? (
+          <Helplines onBack={() => setScreen('home')} />
+        ) : screen === 'connect' ? (
+          <Connect connections={connections} onAdd={keepConnection} onRemove={dropConnection} onBack={() => setScreen('home')} />
+        ) : screen === 'setup' ? (
+          <Setup
+            onLocation={askForLocation} onRecord={keepRecord} onDone={() => setScreen('people')}
+          />
         ) : screen === 'voice' ? (
           <Voice
             autoStart={autoStart} onBack={() => setScreen('home')}
@@ -303,9 +391,13 @@ export default function App() {
           />
         ) : (
           <Home
-            people={people} outlets={outletNames(outlets)} record={record} access={access} place={place} onAlert={startCountdown} onPeople={() => setScreen('people')} onOutlets={() => setScreen('outlets')} onRecording={() => setScreen('recording')} onVoice={() => setScreen('voice')}
+            people={people} outlets={outletNames(outlets)} record={record} access={access} place={place} connected={connections.map((c) => c.name)} onConnect={() => setScreen('connect')} onHelplines={() => setScreen('helplines')} onAlert={startCountdown} onPeople={() => setScreen('people')} onOutlets={() => setScreen('outlets')} onRecording={() => setScreen('recording')} onVoice={() => setScreen('voice')}
             onLocation={async () => setAccess(await turnOnLocation(access))}
           />
+        )}
+        {/* Help lines sit on top during an alert, so the camera underneath keeps recording. */}
+        {alert && screen === 'helplines' && (
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: t.ground }]}><Helplines onBack={() => setScreen('home')} /></View>
         )}
       </View>
     </SafeAreaProvider>

@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { gpsLine, mapLink, type ActiveAlert, type Person, type Place, type RecordSettings, type TextResult } from '../alert';
-import { APPS, SAFE_POST, type AppOutlet, type OutletSettings } from '../outlets';
-import { call, copy, openApp, openEmail, openShareMenu } from '../phone';
+import type { Connection } from '../connect';
+import { APPS, SAFE_POST, type OutletSettings } from '../outlets';
+import { call, copy, openApp, openEmail, openShareMenu, startText } from '../phone';
 import { isSoundOn } from '../sound';
 import { amber, font, forest, paper, useTheme } from '../theme';
 import { Where } from '../Where';
-import { Button, Initial, Panel, Title, Words } from '../ui';
+import { Button, Initial, LinkButton, Panel, Title, Words } from '../ui';
 import { VideoRecorder, type VideoState } from '../VideoRecorder';
 
 // Say only what we really know. Android never tells an app whether a text was sent.
@@ -19,10 +20,11 @@ const STATUS: Record<TextResult, { title: string; more: string }> = {
   unavailable: { title: 'This device could not open a text', more: 'Call someone now.' },
 };
 
-export function After({ people, alert, outlets, words, record, onPosted, onText, onStop, onSendSound, onSafe, place, finding, onHurry }: {
+export function After({ people, alert, outlets, words, record, onPosted, onText, onStop, onSendSound, onSafe, place, finding, onHurry, connections, onRetry, onHelplines }: {
   people: Person[]; alert: ActiveAlert; outlets: OutletSettings; words: (isPublic: boolean) => string;
   record: RecordSettings; onStop: () => Promise<void>; onSendSound: () => Promise<boolean>;
   place: Place | null; finding: boolean; onHurry: () => void;
+  connections: Connection[]; onRetry: () => void; onHelplines: () => void;
   onPosted: (id: string) => void; onText: () => void; onSafe: (tellThem: boolean) => void;
 }) {
   const t = useTheme();
@@ -45,17 +47,18 @@ export function After({ people, alert, outlets, words, record, onPosted, onText,
   const dial = async (number: string) => setProblem((await call(number)) ? '' : 'This device could not start a call.');
 
   const places = [
+    ...(outlets.emails.length ? [{
+      id: 'email', name: outlets.emails.length === 1 ? outlets.emails[0].name : `Email all ${outlets.emails.length}`, note: outlets.emails.length === 1 ? '' : 'One email to everyone.',
+      open: (safe: boolean) => openEmail(outlets.emails.map((e) => e.address), safe ? 'I am safe now' : 'I need help', safe ? SAFE_POST : words(false)),
+    }] : []),
     ...APPS.filter((a) => outlets.apps.includes(a.id)).map((a) => ({
-      id: a.id as string, name: a.name, note: a.id === 'facebook' ? 'Words are copied. Paste them there.' : '',
-      open: (safe: boolean) => openApp(a.id as AppOutlet, safe ? SAFE_POST : words(a.isPublic)),
-    })),
-    ...outlets.emails.map((e) => ({
-      id: e.id, name: e.name, note: '',
-      open: (safe: boolean) => openEmail(e.address, safe ? 'I am safe now' : 'I need help', safe ? SAFE_POST : words(false)),
+      id: a.id as string, name: a.name, note: a.copies ? 'Words are copied. Paste them there.' : '',
+      open: (safe: boolean) => openApp(a.id, safe ? SAFE_POST : words(a.isPublic)),
     })),
     { id: 'more', name: 'More apps', note: '', open: (safe: boolean) => openShareMenu(safe ? SAFE_POST : words(true)) },
   ];
   const posted = alert.posted ?? [];
+  const left = places.filter((p) => p.id !== 'more' && !posted.includes(p.id));
   const post = async (place: (typeof places)[number], safe: boolean) => {
     if (!safe) onPosted(place.id);
     setProblem((await place.open(safe)) ? '' : `This device could not open ${place.name}.`);
@@ -105,6 +108,26 @@ export function After({ people, alert, outlets, words, record, onPosted, onText,
           <Words style={{ color: t.muted, fontSize: 15, lineHeight: 21 }}>Everything from this alert is under Recording on the home screen.</Words>
         </Panel>
       )}
+      {connections.length > 0 && (
+        <Panel style={{ gap: 6 }}>
+          <Words accessibilityRole="header" style={{ fontFamily: font.bold }}>Posting by itself</Words>
+          {connections.map((c) => {
+            const state = alert.auto?.[c.id];
+            return (
+              <View key={c.id} style={{ flexDirection: 'row', gap: 12 }}>
+                <Words numberOfLines={1} style={{ flex: 1 }}>{c.name}</Words>
+                <Words accessibilityLiveRegion="polite" style={{ fontFamily: font.bold, color: state === 'failed' ? t.problem : t.ink }}>
+                  {state === 'sent' ? 'Sent' : state === 'failed' ? 'Did not go out' : state === 'sending' ? 'Sending' : 'Waiting'}
+                </Words>
+              </View>
+            );
+          })}
+          {connections.some((c) => alert.auto?.[c.id] === 'failed') && <Button label="Try those again" height={48} size={17} outline={t.outline} onPress={onRetry} />}
+        </Panel>
+      )}
+      {!finding && left.length > 0 && (
+        <Button label={`Next: open ${left[0].name}`} hint={`${left.length} left`} color={amber} ink={forest} onPress={() => post(left[0], false)} />
+      )}
       <Panel style={{ paddingVertical: 4 }}>
         {people.map((p, i) => (
           <View key={p.id} style={[styles.person, i > 0 && { borderTopWidth: 1, borderColor: t.ring }]}>
@@ -152,6 +175,10 @@ export function After({ people, alert, outlets, words, record, onPosted, onText,
           <Words style={{ color: t.muted, fontSize: 16, lineHeight: 23, textAlign: 'center' }}>
             {'Beacon does not contact 911.\nIf you are in danger, call 911 first.'}
           </Words>
+          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 28, marginVertical: -8 }}>
+            <LinkButton label="Can't talk? Text 911" onPress={async () => setProblem((await startText('911')) ? '' : 'This device could not open a text.')} />
+            <LinkButton label="Help lines" onPress={onHelplines} />
+          </View>
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <Button label="Call 911" height={76} size={21} color="#C9321A" ink="#FFFFFF" style={{ flex: 1 }} onPress={() => dial('911')} />
             <Button label="I'm safe" height={76} size={21} color="#7FD858" ink={forest} style={{ flex: 1 }} onPress={() => setEnding(true)} />

@@ -1,10 +1,11 @@
 // Everything that talks to the phone itself: location, texts and calls.
 import * as Clipboard from 'expo-clipboard';
 import * as Location from 'expo-location';
+import * as Mail from 'expo-mail-composer';
 import * as SMS from 'expo-sms';
 import { Linking, Platform, Share } from 'react-native';
 import type { Person, Place, TextResult } from './alert';
-import { appLink, emailLink, type AppOutlet } from './outlets';
+import { APPS, appLink, emailLink, type AppOutlet } from './outlets';
 
 // off: Location Services is off for the whole phone.
 // approx: the phone only shares a rough area, because Precise Location is off.
@@ -126,7 +127,7 @@ export async function call(number: string): Promise<boolean> {
 /** Opens a social app with the words ready. The person taps Post there. */
 export async function openApp(app: AppOutlet, words: string): Promise<boolean> {
   try {
-    if (app === 'facebook') await Clipboard.setStringAsync(words);
+    if (APPS.find((a) => a.id === app)?.copies) await Clipboard.setStringAsync(words);
     await Linking.openURL(appLink(app, words));
     return true;
   } catch {
@@ -134,9 +135,22 @@ export async function openApp(app: AppOutlet, words: string): Promise<boolean> {
   }
 }
 
-export async function openEmail(address: string, subject: string, words: string): Promise<boolean> {
+/** One email to everyone at once, ready to send. */
+export async function openEmail(addresses: string[], subject: string, words: string): Promise<boolean> {
   try {
-    await Linking.openURL(emailLink(address, subject, words));
+    if (Platform.OS === 'ios' && (await Mail.isAvailableAsync())) {
+      await Mail.composeAsync({ [addresses.length === 1 ? 'recipients' : 'bccRecipients']: addresses, subject, body: words });
+    } else await Linking.openURL(emailLink(addresses, subject, words));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Opens an empty text. Beacon never writes to a help line or to 911 for you. */
+export async function startText(number: string): Promise<boolean> {
+  try {
+    await Linking.openURL(`sms:${number}`);
     return true;
   } catch {
     return false;

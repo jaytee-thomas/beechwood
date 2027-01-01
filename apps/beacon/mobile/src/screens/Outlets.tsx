@@ -35,8 +35,8 @@ export function Outlets({ settings, onSave, onBack }: {
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.page, { paddingTop: edge.top + 8, paddingBottom: edge.bottom + 16 }]}>
         <View style={{ alignSelf: 'flex-start', paddingHorizontal: 8 }}><LinkButton label="Back" onPress={onBack} /></View>
         <View style={{ paddingHorizontal: 8, gap: 8 }}>
-          <Title>Where to post</Title>
-          <Words style={{ color: t.muted }}>These are waiting for you right after your text.</Words>
+          <Title>One tap each</Title>
+          <Words style={{ color: t.muted }}>Turn on every one you use. Beacon lines them up after your text. These companies make you tap Post yourself.</Words>
         </View>
         <Panel style={{ paddingVertical: 4 }}>
           {APPS.map((a, i) => (
@@ -54,7 +54,7 @@ export function Outlets({ settings, onSave, onBack }: {
         </Panel>
         <Panel style={{ gap: 10 }}>
           <Words accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 19 }}>Email someone too</Words>
-          <Words style={{ color: t.muted, fontSize: 15, lineHeight: 21 }}>Your church, your job, a newsroom. The email includes your location.</Words>
+          <Words style={{ color: t.muted, fontSize: 15, lineHeight: 21 }}>Your church, your job, a newsroom. One email goes to all of them, with your location.</Words>
           {settings.emails.map((e) => (
             <View key={e.id} style={[styles.row, line]}>
               <View style={{ flex: 1 }}>

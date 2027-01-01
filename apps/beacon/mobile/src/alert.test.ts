@@ -19,7 +19,7 @@ test('phone numbers are cleaned, and partial ones are refused', () => {
 test('a person needs a name, a new number, and a free place', () => {
   assert.equal(checkPerson({ name: ' ', phone: '2565550142' }, []).ok, false);
   assert.equal(checkPerson({ name: 'Mum', phone: '256 555 0142' }, [mom]).ok, false);
-  assert.equal(checkPerson({ name: 'Al', phone: '2565550199' }, [mom, dre, renee]).ok, false);
+  assert.equal(checkPerson({ name: 'Al', phone: '2565550199' }, Array(20).fill(mom)).ok, false);
   assert.deepEqual(checkPerson({ name: ' Al ', phone: '2565550199' }, [mom, dre]), {
     ok: true, name: 'Al', phone: '+12565550199',
   });
@@ -29,6 +29,7 @@ test('names read naturally', () => {
   assert.equal(joinNames([mom]), 'Mom');
   assert.equal(joinNames([mom, dre]), 'Mom and Dre');
   assert.equal(joinNames([mom, dre, renee]), 'Mom, Dre and Renee');
+  assert.equal(joinNames([mom, dre, renee, mom, dre, renee]), 'Mom, Dre, Renee and 3 more');
 });
 
 test('the text is honest about where the location came from', () => {

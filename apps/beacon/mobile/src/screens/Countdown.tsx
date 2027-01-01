@@ -7,7 +7,7 @@ import { amber, font, forest } from '../theme';
 import { Where } from '../Where';
 import { Button, Words } from '../ui';
 
-export function Countdown({ people, place, onDone, onCancel }: { people: Person[]; place: Place | null; onDone: () => void; onCancel: () => void }) {
+export function Countdown({ people, auto, place, onDone, onCancel }: { people: Person[]; auto: string[]; place: Place | null; onDone: () => void; onCancel: () => void }) {
   const edge = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [left, setLeft] = useState(COUNTDOWN_SECONDS);
@@ -46,6 +46,7 @@ export function Countdown({ people, place, onDone, onCancel }: { people: Person[
       <View>
         <Words accessibilityRole="header" maxFontSizeMultiplier={1.25} style={styles.title}>Text ready in</Words>
         <Words style={{ color: forest, fontSize: 19, lineHeight: 26, textAlign: 'center' }}>For {joinNames(people)}</Words>
+        {auto.length > 0 && <Words numberOfLines={2} style={{ color: forest, textAlign: 'center' }}>Then posts by itself to {auto.join(', ')}</Words>}
       </View>
       <Words allowFontScaling={false} style={{ color: forest, fontFamily: font.heavy, fontSize: number, lineHeight: number * 1.05, textAlign: 'center' }}>
         {Math.max(1, left)}
