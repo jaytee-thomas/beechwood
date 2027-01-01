@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { font, useTheme } from '../theme';
-import { LinkButton, Panel, Switcher, Title, Words } from '../ui';
+import { amber, font, forest, useTheme } from '../theme';
+import { Button, LinkButton, Panel, Switcher, Title, Words } from '../ui';
 
 const STEPS = ['Open the Settings app, then tap Action Button.', 'Swipe to Shortcut and tap Choose a Shortcut.', 'Pick Beacon, then Start Beacon.'];
 
-export function Voice({ autoStart, sendsItself, onSave, onBack }: { autoStart: boolean; sendsItself: boolean; onSave: (on: boolean) => Promise<boolean>; onBack: () => void }) {
+export function Voice({ autoStart, sendsItself, onNoTap, onSave, onBack }: { autoStart: boolean; sendsItself: boolean; onNoTap: (() => void) | null; onSave: (on: boolean) => Promise<boolean>; onBack: () => void }) {
   const t = useTheme();
   const edge = useSafeAreaInsets();
   const [problem, setProblem] = useState('');
@@ -18,6 +18,13 @@ export function Voice({ autoStart, sendsItself, onSave, onBack }: { autoStart: b
         <Title>Start fast</Title>
         <Words style={{ color: t.muted }}>{sendsItself ? 'You get 3 seconds to cancel. Then it sends and records by itself.' : 'You get 3 seconds to cancel, then you tap Send.'}</Words>
       </View>
+      {onNoTap && (
+        <Panel style={{ gap: 10, borderWidth: 2, borderColor: amber }}>
+          <Words accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 22, lineHeight: 28 }}>"Hey Siri, I'm in trouble"</Words>
+          <Words style={{ color: t.muted }}>No buttons. Made to text your location first, even while your phone is locked. Then Beacon opens and records.</Words>
+          <Button label="Set it up" color={amber} ink={forest} onPress={onNoTap} />
+        </Panel>
+      )}
       {siri && (
         <Panel style={{ gap: 10 }}>
           <Words accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 22, lineHeight: 28 }}>Hold the Action Button</Words>
@@ -32,9 +39,9 @@ export function Voice({ autoStart, sendsItself, onSave, onBack }: { autoStart: b
         </Panel>
       )}
       <Panel style={{ gap: 6 }}>
-        <Words style={{ fontFamily: font.bold, fontSize: 22, lineHeight: 28 }}>{siri ? '"Hey Siri, start Beacon"' : '"Hey Google, open Beacon"'}</Words>
+        <Words style={{ fontFamily: font.bold, fontSize: 22, lineHeight: 28 }}>{siri ? '"Hey Siri, use Beacon to send my location"' : '"Hey Google, open Beacon"'}</Words>
         <Words style={{ color: t.muted }}>
-          {siri ? 'Opens Beacon and starts the countdown. A locked phone may ask you to unlock it first.' : 'Opens Beacon. Turn on the switch below to start the countdown too. A locked phone may ask you to unlock it first.'}
+          {siri ? 'Starts the countdown. "Hey Siri, start Beacon" works too. A locked phone has to see your face first, before anything is sent.' : 'Opens Beacon. Turn on the switch below to start the countdown too. A locked phone may ask you to unlock it first.'}
         </Words>
       </Panel>
       <Panel style={{ paddingVertical: 4 }}>

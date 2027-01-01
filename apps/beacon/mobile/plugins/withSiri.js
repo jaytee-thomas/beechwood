@@ -24,7 +24,12 @@ struct BeaconShortcuts: AppShortcutsProvider {
       phrases: [
         "Start \\(.applicationName)",
         "Start an alert with \\(.applicationName)",
-        "Get help with \\(.applicationName)"
+        "Get help with \\(.applicationName)",
+        "Use \\(.applicationName) to send my location",
+        "Use \\(.applicationName) to get help",
+        "Send my location with \\(.applicationName)",
+        "Tell \\(.applicationName) I'm in trouble",
+        "I'm in trouble, \\(.applicationName)"
       ],
       shortTitle: "Start Beacon",
       systemImageName: "light.beacon.max.fill"

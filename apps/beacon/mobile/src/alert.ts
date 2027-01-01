@@ -11,12 +11,14 @@ export type Place = { latitude: number; longitude: number; accuracyMeters: numbe
 //   auto: it went out with no tap, through the Beacon server or the Shortcuts app
 //   unavailable: this device can't open a text (an iPad without texting, for example)
 export type TextResult = 'opening' | 'sent' | 'cancelled' | 'unknown' | 'unavailable' | 'auto';
+// why: the reason Messages opened instead of the text going out by itself (iPhone only).
+export type WhyMessages = 'not set up' | 'did not run' | 'no answer';
 // stopped: the person stopped the recording.
 // auto: how each connected account is doing.
 // reached: what happened to each person's text, by phone number.
 // located: the text opened with an exact location in it.
 // posted: the outlets opened during this alert, so they can get an "I'm safe" update too.
-export type ActiveAlert = { startedAt: number; result: TextResult; posted?: string[]; stopped?: boolean; located?: boolean; auto?: Record<string, SendState>; reached?: Record<string, Reached> };
+export type ActiveAlert = { startedAt: number; result: TextResult; posted?: string[]; stopped?: boolean; located?: boolean; why?: WhyMessages; auto?: Record<string, SendState>; reached?: Record<string, Reached> };
 
 export const MAX_PEOPLE = 20;
 export const COUNTDOWN_SECONDS = 3;

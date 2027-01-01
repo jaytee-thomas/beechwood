@@ -1,5 +1,6 @@
 // Saves things on this phone only. Nothing here goes to a server.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { OLD_SHORTCUT, type SavedShortcut } from './shortcutLink';
 import { NO_ME, type ActiveAlert, type Me, type Person, type RecordSettings } from './alert';
 import { APPS, type OutletSettings } from './outlets';
 
@@ -41,10 +42,13 @@ const SETUP = 'beacon.setupDone';
 export const loadSetupDone = async () => (await read<boolean>(SETUP)) === true;
 export const saveSetupDone = () => AsyncStorage.setItem(SETUP, 'true').catch(() => {});
 
-// The numbers that were in the shortcut when it was tested, or null when it is off.
+// The shortcut that passed its test, with the numbers that were in it, or null when it is off.
 const SHORTCUT = 'beacon.shortcut';
-export const loadShortcut = () => read<string[]>(SHORTCUT);
-export const saveShortcut = (phones: string[] | null) => AsyncStorage.setItem(SHORTCUT, JSON.stringify(phones));
+export async function loadShortcut(): Promise<SavedShortcut | null> {
+  const saved = await read<SavedShortcut | string[]>(SHORTCUT);
+  return Array.isArray(saved) ? { name: OLD_SHORTCUT, phones: saved } : saved;
+}
+export const saveShortcut = (s: SavedShortcut | null) => AsyncStorage.setItem(SHORTCUT, JSON.stringify(s));
 
 // Which clips already left the phone, so a restart doesn't send them twice.
 type SentClips = { startedAt: number; keys: string[] };

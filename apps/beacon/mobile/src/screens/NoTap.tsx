@@ -20,16 +20,17 @@ export function NoTap({ people, on, onSave, onBack, inSetup }: {
   const strong = (words: string) => <Words style={{ fontFamily: font.bold }}>{words}</Words>;
   const steps = [
     <>Tap {strong('Open Shortcuts')} below. It starts a new, empty shortcut.</>,
-    <>Search for {strong('Send Message')} and tap it.</>,
-    <>Tap {strong('Message')}, then pick {strong('Shortcut Input')}.</>,
+    <>Search for these and tap them, in this order: {strong('Get Current Location')}, {strong('Get Maps URL')}, {strong('Send Message')}, {strong('Start Beacon')}.</>,
+    <>In Send Message, tap the message box. Pick {strong('Shortcut Input')}, type {strong('I need help. I am here:')} and then pick {strong('Maps URL')}.</>,
     <>Tap {strong('Recipients')} and add {people.length ? strong(joinNames(people)) : 'your people'}. If someone has two numbers, pick one.</>,
-    <>Tap the small arrow on Send Message. Make sure {strong('Show Compose Sheet')} is off. Older iPhones call it Show When Run.</>,
-    <>Tap the name at the top, choose Rename, and paste {strong(SHORTCUT_NAME)}. Then tap Done.</>,
+    <>Tap the small arrow on Send Message. Turn {strong('Show Compose Sheet')} off. Older iPhones call it Show When Run. If this is on, Messages keeps opening.</>,
+    <>Tap the name at the top, choose Rename, and paste {strong(SHORTCUT_NAME)}.</>,
+    <>Tap the round i button, then Privacy. Turn {strong('Allow Running When Locked')} on if you see it. Then tap Done.</>,
   ];
   const test = async () => {
     setNote('');
     setStage('running');
-    const result = await runShortcut(TEST_TEXT);
+    const result = await runShortcut(SHORTCUT_NAME, TEST_TEXT);
     setStage(result === 'failed' ? 'idle' : 'check');
     if (result === 'failed') setNote(`The shortcut did not run. Check that its name is exactly ${SHORTCUT_NAME}, then try again.`);
   };
@@ -43,13 +44,14 @@ export function NoTap({ people, on, onSave, onBack, inSetup }: {
     <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 16, gap: 18, paddingTop: edge.top + 8, paddingBottom: edge.bottom + 16 }}>
       {!inSetup && <View style={{ alignSelf: 'flex-start', paddingHorizontal: 8 }}><LinkButton label="Back" onPress={onBack} /></View>}
       <View style={{ paddingHorizontal: 8, gap: 8 }}>
-        <Title>Texts with no Send button</Title>
-        <Words style={{ color: t.muted }}>Free, and from your own number. You set it up one time in Apple's Shortcuts app.</Words>
+        <Title>Hands-free help</Title>
+        <Words style={{ color: t.muted }}>Say "Hey Siri, I'm in trouble" or press Alert them, and your text goes out with no Send button. It is free and comes from your own number.</Words>
         <How kind={on ? 'auto' : 'send'} />
       </View>
       {on && (
         <Panel style={{ gap: 10 }}>
           <Words style={{ fontFamily: font.bold, fontSize: 19 }}>It's on</Words>
+          <Words>Now lock your phone and say "Hey Siri, I'm in trouble". The text goes first. Then your phone asks to see your face, so Beacon can open and record.</Words>
           <Words>When you add or remove someone in Beacon, change the shortcut's recipients too.</Words>
           <Button label="Turn off" height={48} outline={t.outline} onPress={() => onSave(false)} />
         </Panel>
@@ -76,7 +78,7 @@ export function NoTap({ people, on, onSave, onBack, inSetup }: {
           </>
         ) : (
           <>
-            <Words>This sends your people a text that says it is only a test. If your iPhone asks, tap {strong('Always Allow')}.</Words>
+            <Words>Tell your people first. They get a real text with your location that starts by saying it is only a test. If your iPhone asks, tap {strong('Always Allow')}.</Words>
             <Button label={stage === 'running' ? 'Testing' : 'Send the test'} color={amber} ink={forest} onPress={() => { if (stage === 'idle') test(); }} />
           </>
         )}

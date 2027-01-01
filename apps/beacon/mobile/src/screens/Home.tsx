@@ -1,5 +1,6 @@
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import app from '../../app.json';
 import { joinNames, recordingLabel, type Person, type Place, type RecordSettings } from '../alert';
 import type { LocationAccess } from '../phone';
 import { amber, font, forest, useTheme } from '../theme';
@@ -64,6 +65,13 @@ export function Home({ people, outlets, record, access, onAlert, onPeople, onOut
           <Button label={access === 'ask' ? 'Turn on location' : 'Open Settings'} color={amber} ink={forest} onPress={onLocation} />
         </Panel>
       )}
+      {ready && onNoTap && !sendsItself && (
+        <Panel style={{ gap: 10, borderWidth: 2, borderColor: amber }}>
+          <Words accessibilityRole="header" style={{ fontFamily: font.heavy, fontSize: 19 }}>Your text still waits for you to tap Send</Words>
+          <Words>Set up one shortcut. Then your text goes out by itself, and you can start it with "Hey Siri, I'm in trouble".</Words>
+          <Button label="Set it up" color={amber} ink={forest} onPress={onNoTap} />
+        </Panel>
+      )}
       {ready && onSetup && (
         <Panel style={{ gap: 10 }}>
           <Words style={{ fontFamily: font.heavy, fontSize: 19 }}>Reach more places</Words>
@@ -95,12 +103,12 @@ export function Home({ people, outlets, record, access, onAlert, onPeople, onOut
           {notInShortcut.length > 0 && (
             <Words style={{ color: t.problem, fontSize: 15, lineHeight: 21 }}>Your shortcut may not text {joinNames(notInShortcut)}. Add them to it, then test it again.</Words>
           )}
-          {onNoTap && (
+          {onNoTap && sendsItself && (
             <View style={styles.row}>
               <Words style={{ flex: 1, fontSize: 16, lineHeight: 21 }}>
-                <Words style={{ fontFamily: font.bold, fontSize: 16, lineHeight: 21 }}>Send button </Words>{sendsItself ? 'not needed' : 'you tap it'}
+                <Words style={{ fontFamily: font.bold, fontSize: 16, lineHeight: 21 }}>Send button </Words>not needed
               </Words>
-              <LinkButton label={sendsItself ? 'Edit' : 'Remove it'} name="Set up texts with no Send button" onPress={onNoTap} />
+              <LinkButton label="Edit" name="Edit hands-free texts" onPress={onNoTap} />
             </View>
           )}
           <View style={[styles.row, { marginTop: 6 }]}>
@@ -137,6 +145,7 @@ export function Home({ people, outlets, record, access, onAlert, onPeople, onOut
           </View>
         </Panel>
       )}
+      <Words style={{ color: t.muted, fontSize: 14, lineHeight: 20, textAlign: 'center' }}>Beacon version {app.expo.version}</Words>
     </ScrollView>
   );
 }

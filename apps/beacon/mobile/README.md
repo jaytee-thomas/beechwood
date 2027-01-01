@@ -6,7 +6,8 @@ GPS location to your people and every outlet you set up.
 - **By itself:** connected accounts (Bluesky, Discord, Telegram, ntfy, Slack, Mastodon, IFTTT), and
   texts, calls and emails once the [Beacon server](../server/README.md) is set up.
 - **By itself on iPhone, free:** texts from your own number, through one shortcut you make in Apple's
-  Shortcuts app. Setup shows the steps. Messages opens as the backup.
+  Shortcuts app, named "I'm in trouble". "Hey Siri, I'm in trouble" runs it too, and it is built to send
+  the text before the phone is unlocked. Setup shows the steps. Messages opens as the backup.
 - **Recordings leave the phone** in short clips while the alert is on, if Discord or Telegram is connected.
 - **One tap each:** the ready-written text, email, and the social apps that don't allow automatic posts.
 

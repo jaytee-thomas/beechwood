@@ -13,6 +13,11 @@ import { CLIP_SECONDS } from '../clips';
 import { VideoRecorder, type VideoState } from '../VideoRecorder';
 
 // Say only what we really know. Android never tells an app whether a text was sent.
+const WHY = {
+  'not set up': 'Texts without the Send button are not set up yet.',
+  'did not run': 'Your shortcut did not run. Check its name, and that it is still in the Shortcuts app.',
+  'no answer': 'Your shortcut stopped before it finished. Check that Show Compose Sheet is off.',
+};
 const STATUS: Record<TextResult, { title: string; more: string }> = {
   opening: { title: 'Opening your text', more: 'Tap Send when it opens.' },
   sent: { title: 'You sent your text', more: 'No answer? Call someone now.' },
@@ -77,6 +82,9 @@ export function After({ people, alert, outlets, words, record, onPosted, onText,
         <Title>{status.title}</Title>
         <Words accessibilityLiveRegion="polite" style={{ color: t.muted }}>{status.more}</Words>
       </View>
+      {alert.why && alert.result !== 'auto' && !finding && (
+        <Words style={{ color: t.problem, paddingHorizontal: 8 }}>Why Messages opened: {WHY[alert.why]} Fix it from the home screen after this alert.</Words>
+      )}
       {finding && <Button label="Open my text now" color={amber} ink={forest} onPress={onHurry} />}
       <Panel style={{ gap: 8 }}>
         <Words style={{ color: t.muted, fontSize: 15, lineHeight: 21 }}>You are here. Read this out if you call for help.</Words>

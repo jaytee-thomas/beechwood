@@ -1,5 +1,9 @@
 // The links between Beacon and Apple's Shortcuts app. No phone features in here, so it can be tested.
-export const SHORTCUT_NAME = 'Beacon Alert';
+// Siri runs a shortcut when you say its name, so the name is what you would say.
+export const SHORTCUT_NAME = "I'm in trouble";
+// The first version only passed on Beacon's words. Anyone who made it can keep it.
+export const OLD_SHORTCUT = 'Beacon Alert';
+export type SavedShortcut = { name: string; phones: string[] };
 export type ShortcutResult = 'sent' | 'failed' | 'lost';
 
 /** Runs a shortcut with the words as its input, then comes back to Beacon and says how it went. */
