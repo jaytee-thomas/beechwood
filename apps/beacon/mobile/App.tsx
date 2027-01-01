@@ -524,7 +524,7 @@ export default function App() {
         ) : step > 1 ? (
           <Steps step={step} of={STEPS} next={step === STEPS ? 'Done' : step === 3 && !people.length ? null : 'Next'} onNext={nextStep} onBack={() => (step === 2 && people.length ? setStep(0) : setStep(step - 1))}>
             {step === 2 ? <You me={me} onSave={keepMe} onBack={() => {}} inSetup />
-              : step === 3 ? <People people={people} onSave={keepPeople} onBack={() => {}} inSetup />
+              : step === 3 ? <People people={people} sendsItself={sendsItself} onSave={keepPeople} onBack={() => {}} inSetup />
               : canUseShortcut && step === 4 ? <NoTap people={people} on={shortcut?.name === SHORTCUT_NAME} onSave={keepShortcut} onBack={() => {}} inSetup />
               : rest === 4 ? <Numbers settings={outlets} onSave={keepOutlets} onBack={() => {}} inSetup />
               : rest === 5 ? <Connect connections={connections} onAdd={keepConnection} onRemove={dropConnection} people={people} me={me} onBack={() => {}} inSetup />
@@ -540,7 +540,7 @@ export default function App() {
         ) : screen === 'you' ? (
           <You me={me} onSave={keepMe} onBack={() => setScreen('home')} />
         ) : screen === 'people' ? (
-          <People people={people} onSave={keepPeople} onBack={() => setScreen('home')} />
+          <People people={people} sendsItself={sendsItself} onSave={keepPeople} onBack={() => setScreen('home')} />
         ) : screen === 'outlets' ? (
           <Outlets settings={outlets} onSave={keepOutlets} onBack={() => setScreen('home')} />
         ) : screen === 'recording' ? (

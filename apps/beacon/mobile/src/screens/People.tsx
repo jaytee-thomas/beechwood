@@ -8,7 +8,7 @@ import { Button, How, Initial, LinkButton, Panel, Title, Words, useEditing } fro
 
 type Draft = { id: string | null; name: string; phone: string };
 
-export function People({ people, onSave, onBack, inSetup }: { inSetup?: boolean; people: Person[]; onSave: (people: Person[]) => Promise<boolean>; onBack: () => void }) {
+export function People({ people, onSave, onBack, inSetup, sendsItself }: { inSetup?: boolean; sendsItself: boolean; people: Person[]; onSave: (people: Person[]) => Promise<boolean>; onBack: () => void }) {
   const t = useTheme();
   const edge = useSafeAreaInsets();
   const [draft, setDraft] = useState<Draft | null>(people.length ? null : { id: null, name: '', phone: '' });
@@ -42,7 +42,7 @@ export function People({ people, onSave, onBack, inSetup }: { inSetup?: boolean;
         <View style={{ paddingHorizontal: 8, gap: 8 }}>
           <Title>Your people</Title>
           <Words style={{ color: t.muted }}>Add everyone who would come looking for you, up to {MAX_PEOPLE}. They get one group text and can see each other's numbers.</Words>
-          <How kind="send" />
+          <How kind={sendsItself ? 'auto' : 'send'} />
         </View>
         {people.length > 0 && (
           <Panel style={{ paddingVertical: 4 }}>
