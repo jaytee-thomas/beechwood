@@ -2,11 +2,12 @@ import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { COUNTDOWN_SECONDS, joinNames, secondsLeft, type Person } from '../alert';
+import { COUNTDOWN_SECONDS, joinNames, secondsLeft, type Person, type Place } from '../alert';
 import { amber, font, forest } from '../theme';
+import { Where } from '../Where';
 import { Button, Words } from '../ui';
 
-export function Countdown({ people, onDone, onCancel }: { people: Person[]; onDone: () => void; onCancel: () => void }) {
+export function Countdown({ people, place, onDone, onCancel }: { people: Person[]; place: Place | null; onDone: () => void; onCancel: () => void }) {
   const edge = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [left, setLeft] = useState(COUNTDOWN_SECONDS);
@@ -50,6 +51,7 @@ export function Countdown({ people, onDone, onCancel }: { people: Person[]; onDo
         {Math.max(1, left)}
       </Words>
       <View style={{ gap: 12 }}>
+        <View style={{ alignItems: 'center' }}><Where place={place} color={forest} /></View>
         <Button label="Cancel" height={104} size={32} color={forest} ink="#FFFFFF" onPress={() => finish(onCancel)} />
         <Button label="Skip the wait" color={amber} ink={forest} outline={forest} onPress={() => finish(onDone)} />
       </View>

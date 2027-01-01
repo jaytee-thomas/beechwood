@@ -75,7 +75,7 @@ export function People({ people, onSave, onBack }: { people: Person[]; onSave: (
             <View style={{ paddingHorizontal: 8, gap: 10 }}>
               <Words accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 19 }}>What they get</Words>
               <View style={[styles.bubble, { backgroundColor: t.isDark ? paper : '#FFFFFF' }]}>
-                <Words style={{ color: forest }}>{'I need help. Please call me now.\nI am here: (map link)\nGPS (latitude, longitude)\nSent (date and time)'}</Words>
+                <Words style={{ color: forest }}>{'I need help. I am here:\nGPS (latitude, longitude)\nNear (street address)\n(map link)\nPlease call me now. Sent (date and time).'}</Words>
               </View>
               <Words style={{ color: t.muted, fontSize: 15, lineHeight: 21 }}>Names and numbers stay on this phone.</Words>
             </View>

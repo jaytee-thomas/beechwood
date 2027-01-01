@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { ActiveAlert, Person, RecordSettings, TextResult } from '../alert';
+import { gpsLine, mapLink, type ActiveAlert, type Person, type Place, type RecordSettings, type TextResult } from '../alert';
 import { APPS, SAFE_POST, type AppOutlet, type OutletSettings } from '../outlets';
-import { call, openApp, openEmail, openShareMenu } from '../phone';
+import { call, copy, openApp, openEmail, openShareMenu } from '../phone';
 import { isSoundOn } from '../sound';
-import { font, forest, paper, useTheme } from '../theme';
+import { amber, font, forest, paper, useTheme } from '../theme';
+import { Where } from '../Where';
 import { Button, Initial, Panel, Title, Words } from '../ui';
 import { VideoRecorder, type VideoState } from '../VideoRecorder';
 
@@ -18,9 +19,10 @@ const STATUS: Record<TextResult, { title: string; more: string }> = {
   unavailable: { title: 'This device could not open a text', more: 'Call someone now.' },
 };
 
-export function After({ people, alert, outlets, words, record, onPosted, onText, onStop, onSendSound, onSafe }: {
+export function After({ people, alert, outlets, words, record, onPosted, onText, onStop, onSendSound, onSafe, place, finding, onHurry }: {
   people: Person[]; alert: ActiveAlert; outlets: OutletSettings; words: (isPublic: boolean) => string;
   record: RecordSettings; onStop: () => Promise<void>; onSendSound: () => Promise<boolean>;
+  place: Place | null; finding: boolean; onHurry: () => void;
   onPosted: (id: string) => void; onText: () => void; onSafe: (tellThem: boolean) => void;
 }) {
   const t = useTheme();
@@ -37,7 +39,8 @@ export function After({ people, alert, outlets, words, record, onPosted, onText,
   }, [recording, record.sound]);
   const filming = record.video && video !== 'failed' && video !== 'done';
   const recordingWords = [record.sound && sound && 'sound', record.video && video === 'on' && 'video'].filter(Boolean).join(' and ');
-  const status = STATUS[alert.result];
+  const status = finding ? { title: 'Finding your exact location', more: 'Your text opens as soon as it is ready.' } : STATUS[alert.result];
+  const [copied, setCopied] = useState(false);
   const since = new Date(alert.startedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const dial = async (number: string) => setProblem((await call(number)) ? '' : 'This device could not start a call.');
 
@@ -66,6 +69,21 @@ export function After({ people, alert, outlets, words, record, onPosted, onText,
         <Title>{status.title}</Title>
         <Words accessibilityLiveRegion="polite" style={{ color: t.muted }}>{status.more}</Words>
       </View>
+      {finding && <Button label="Open my text now" color={amber} ink={forest} onPress={onHurry} />}
+      <Panel style={{ gap: 8 }}>
+        <Words style={{ color: t.muted, fontSize: 15, lineHeight: 21 }}>You are here. Read this out if you call for help.</Words>
+        <Where place={place} size={21} />
+        {!finding && place && !alert.located && alert.result !== 'opening' && alert.result !== 'unavailable' && (
+          <>
+            <Words style={{ color: t.problem }}>Your text may not have your exact location.</Words>
+            <Button label="Text my location now" color={amber} ink={forest} onPress={onText} />
+          </>
+        )}
+        {place && (
+          <Button label={copied ? 'Copied' : 'Copy my location'} height={48} size={17} outline={t.outline}
+            onPress={async () => setCopied(await copy(`${gpsLine(place)}\n${mapLink(place)}`))} />
+        )}
+      </Panel>
       {recording && (
         <Panel style={styles.recording}>
           {filming && <View style={styles.film}><VideoRecorder startedAt={alert.startedAt} onState={setVideo} /></View>}
@@ -96,7 +114,7 @@ export function After({ people, alert, outlets, words, record, onPosted, onText,
           </View>
         ))}
       </Panel>
-      {alert.result !== 'unavailable' && <Button label="Open my text again" outline={t.outline} onPress={onText} />}
+      {!finding && alert.result !== 'unavailable' && <Button label="Open my text again" outline={t.outline} onPress={onText} />}
       {!!problem && <Words accessibilityLiveRegion="assertive" style={{ color: t.problem, textAlign: 'center' }}>{problem}</Words>}
       <Panel style={{ paddingVertical: 4 }}>
         <Words accessibilityRole="header" style={{ fontFamily: font.bold, marginTop: 12, marginBottom: 4 }}>Tell more people</Words>

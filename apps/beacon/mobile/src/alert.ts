@@ -1,15 +1,16 @@
 // The rules of Beacon, with no phone features in here, so they can be tested on a computer.
 
 export type Person = { id: string; name: string; phone: string };
-export type Place = { latitude: number; longitude: number; accuracyMeters: number | null; at: number };
+export type Place = { latitude: number; longitude: number; accuracyMeters: number | null; at: number; address?: string };
 
 // What happened to the text, as far as the phone tells us.
 //   unknown: the phone can't say (Android never does)
 //   unavailable: this device can't open a text (an iPad without texting, for example)
 export type TextResult = 'opening' | 'sent' | 'cancelled' | 'unknown' | 'unavailable';
 // stopped: the person stopped the recording.
+// located: the text opened with an exact location in it.
 // posted: the outlets opened during this alert, so they can get an "I'm safe" update too.
-export type ActiveAlert = { startedAt: number; result: TextResult; posted?: string[]; stopped?: boolean };
+export type ActiveAlert = { startedAt: number; result: TextResult; posted?: string[]; stopped?: boolean; located?: boolean };
 
 export const MAX_PEOPLE = 3;
 export const COUNTDOWN_SECONDS = 3;
@@ -65,16 +66,37 @@ export function gpsLine(place: Place): string {
   return `GPS ${place.latitude.toFixed(6)}, ${place.longitude.toFixed(6)}${feet}`;
 }
 
-/** Where the phone is, for any message. Says so when the location is old. */
-export function whereLines(place: Place, now: number): string {
+/** Where the phone is, for any message. The numbers come first, and it says so when the location is old. */
+export function whereLines(place: Place, now: number, withAddress = true): string {
   const minutesOld = Math.floor((now - place.at) / 60000);
   const lead = minutesOld >= 2 ? `I was here ${minutesOld} minutes ago:` : 'I am here:';
-  return `${lead} ${mapLink(place)}\n${gpsLine(place)}`;
+  const near = withAddress && place.address ? `\nNear ${place.address}` : '';
+  return `${lead}\n${gpsLine(place)}${near}\n${mapLink(place)}`;
 }
 
 export function helpText(place: Place | null, now: number, time: string): string {
   const where = place ? whereLines(place, now) : 'My phone could not find my location.';
-  return `I need help. Please call me now.\n${where}\nSent ${time}.`;
+  return `I need help. ${where}\nPlease call me now. Sent ${time}.`;
+}
+
+export const EXACT_METERS = 30;
+/** Good enough to walk up to: within about 100 feet, and from the last minute. */
+export function isExact(place: Place | null, now: number): boolean {
+  return !!place && place.accuracyMeters !== null && place.accuracyMeters <= EXACT_METERS && now - place.at < 60_000;
+}
+
+/** Keeps the more exact of two locations, unless it is more than 15 seconds older. People move. */
+export function betterPlace(a: Place | null, b: Place): Place {
+  if (!a) return b;
+  if (Math.abs(a.at - b.at) > 15_000) return a.at > b.at ? a : b;
+  const [offA, offB] = [a.accuracyMeters ?? Infinity, b.accuracyMeters ?? Infinity];
+  return offA === offB ? (a.at > b.at ? a : b) : offA < offB ? a : b;
+}
+
+export function metersApart(a: Place, b: Place): number {
+  const rad = Math.PI / 180;
+  const x = (b.longitude - a.longitude) * rad * Math.cos(((a.latitude + b.latitude) / 2) * rad);
+  return Math.hypot(x, (b.latitude - a.latitude) * rad) * 6_371_000;
 }
 
 export const SAFE_TEXT = 'I am safe now. Thank you.';

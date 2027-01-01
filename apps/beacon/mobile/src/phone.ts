@@ -2,19 +2,22 @@
 import * as Clipboard from 'expo-clipboard';
 import * as Location from 'expo-location';
 import * as SMS from 'expo-sms';
-import { Linking, Share } from 'react-native';
+import { Linking, Platform, Share } from 'react-native';
 import type { Person, Place, TextResult } from './alert';
 import { appLink, emailLink, type AppOutlet } from './outlets';
 
-export type LocationAccess = 'on' | 'ask' | 'blocked';
+// off: Location Services is off for the whole phone.
+// approx: the phone only shares a rough area, because Precise Location is off.
+export type LocationAccess = 'on' | 'approx' | 'ask' | 'blocked' | 'off';
 
 function toAccess(p: Location.LocationPermissionResponse): LocationAccess {
-  if (p.granted) return 'on';
-  return p.canAskAgain ? 'ask' : 'blocked';
+  if (!p.granted) return p.canAskAgain ? 'ask' : 'blocked';
+  return p.ios?.accuracy === 'reduced' || p.android?.accuracy === 'coarse' ? 'approx' : 'on';
 }
 
 export async function locationAccess(): Promise<LocationAccess> {
   try {
+    if (!(await Location.hasServicesEnabledAsync())) return 'off';
     return toAccess(await Location.getForegroundPermissionsAsync());
   } catch {
     return 'ask';
@@ -23,11 +26,13 @@ export async function locationAccess(): Promise<LocationAccess> {
 
 export async function turnOnLocation(current: LocationAccess): Promise<LocationAccess> {
   try {
-    if (current === 'blocked') {
-      await Linking.openSettings();
-      return current;
+    // Android can ask again for the exact location. iPhone only changes that in Settings.
+    if (current === 'ask' || (current === 'approx' && Platform.OS === 'android')) {
+      const next = toAccess(await Location.requestForegroundPermissionsAsync());
+      if (current === 'ask' || next === 'on') return next;
     }
-    return toAccess(await Location.requestForegroundPermissionsAsync());
+    await Linking.openSettings();
+    return current;
   } catch {
     return current;
   }
@@ -41,38 +46,62 @@ const toPlace = (l: Location.LocationObject): Place => ({
 });
 
 /**
- * Starts looking for the location and returns a function that gives the best answer so far.
- * It never asks for permission and never waits, because a slow GPS must not hold up a call for help.
+ * Follows the phone with its most exact GPS setting, and starts over if the GPS gives up.
+ * Returns a function that stops it.
  */
-export function startLocating(): () => Place | null {
-  let best: Place | null = null;
-  const keep = (l: Location.LocationObject | null) => {
-    if (l && (!best || l.timestamp >= best.at)) best = toPlace(l);
-  };
-  (async () => {
-    if ((await locationAccess()) !== 'on') return;
-    Location.getLastKnownPositionAsync({ maxAge: 60 * 60 * 1000 }).then(keep).catch(() => {});
-    Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).then(keep).catch(() => {});
-  })();
-  return () => best;
-}
-
-/** Follows the phone for as long as an alert is on. Returns a function that stops it. */
 export function followPlace(onPlace: (place: Place) => void): () => void {
   let sub: Location.LocationSubscription | null = null;
+  let retry: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
-  (async () => {
+  let heardAt = Date.now();
+  const again = () => {
+    sub?.remove();
+    sub = null;
+    clearTimeout(retry);
+    if (!stopped) retry = setTimeout(start, 2000);
+  };
+  const keep = (l: Location.LocationObject | null) => {
+    if (!l || stopped) return;
+    heardAt = Date.now();
+    onPlace(toPlace(l));
+  };
+  const start = async () => {
     try {
-      if ((await locationAccess()) !== 'on') return;
-      sub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, timeInterval: 15000, distanceInterval: 10 }, (l) => onPlace(toPlace(l)));
-      if (stopped) sub.remove();
-    } catch {}
-  })();
+      const next = await Location.watchPositionAsync({ accuracy: Location.Accuracy.Highest, timeInterval: 2000 }, keep, again);
+      if (stopped) next.remove();
+      else sub = next;
+    } catch {
+      again();
+    }
+  };
+  Location.getLastKnownPositionAsync({ maxAge: 5 * 60 * 1000 }).then(keep).catch(() => {});
+  start();
+  // If nothing has come in for 5 seconds, ask a second way too.
+  const poke = setInterval(() => {
+    if (Date.now() - heardAt < 5000) return;
+    Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest }).then(keep).catch(() => {});
+  }, 5000);
   return () => {
     stopped = true;
+    clearInterval(poke);
+    clearTimeout(retry);
     sub?.remove();
   };
 }
+
+/** The street address at a location, or null when the phone can't look it up (no signal, for example). */
+export async function findAddress(place: Place): Promise<string | null> {
+  try {
+    const [a] = await Location.reverseGeocodeAsync(place);
+    if (!a) return null;
+    const street = [a.streetNumber, a.street].filter(Boolean).join(' ') || a.name;
+    return [street, a.city, [a.region, a.postalCode].filter(Boolean).join(' ')].filter(Boolean).join(', ') || null;
+  } catch {
+    return null;
+  }
+}
+
+export const copy = (words: string) => Clipboard.setStringAsync(words).then(() => true, () => false);
 
 /** Opens the phone's own text screen with everything filled in. The person taps Send. */
 export async function openText(people: Person[], message: string, files: SMS.SMSAttachment[] = []): Promise<TextResult> {

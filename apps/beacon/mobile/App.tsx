@@ -3,10 +3,10 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { NO_RECORDING, SAFE_TEXT, helpText, mergeResult, showTime, type ActiveAlert, type Person, type Place, type RecordSettings } from './src/alert';
+import { NO_RECORDING, SAFE_TEXT, betterPlace, helpText, isExact, mergeResult, metersApart, showTime, type ActiveAlert, type Person, type Place, type RecordSettings } from './src/alert';
 import { beginEvidence, listSaved, logPlace, readable } from './src/evidence';
 import { NO_OUTLETS, outletNames, postText, type OutletSettings } from './src/outlets';
-import { followPlace, locationAccess, openText, startLocating, turnOnLocation, type LocationAccess } from './src/phone';
+import { findAddress, followPlace, locationAccess, openText, turnOnLocation, type LocationAccess } from './src/phone';
 import { After } from './src/screens/After';
 import { Countdown } from './src/screens/Countdown';
 import { Home } from './src/screens/Home';
@@ -36,8 +36,12 @@ export default function App() {
   const outletsNow = useRef(NO_OUTLETS);
   const recordNow = useRef(NO_RECORDING);
   const alertNow = useRef<ActiveAlert | null>(null);
-  const bestPlace = useRef<() => Place | null>(() => null);
-  const latestPlace = useRef<Place | null>(null);
+  const [place, setPlace] = useState<Place | null>(null);
+  const [finding, setFinding] = useState(false);
+  const bestPlace = useRef<Place | null>(null);
+  const address = useRef<{ place: Place; words: string } | null>(null);
+  const lookedUpAt = useRef(0);
+  const hurry = useRef(false);
   const texting = useRef(false);
 
   const setAlert = (next: ActiveAlert | null) => {
@@ -47,9 +51,52 @@ export default function App() {
   };
 
   const currentPlace = (): Place | null => {
-    const found = bestPlace.current();
-    const followed = latestPlace.current;
-    return found && followed ? (found.at > followed.at ? found : followed) : (found ?? followed);
+    const place = bestPlace.current;
+    const near = address.current;
+    return place && near && metersApart(place, near.place) < 40 ? { ...place, address: near.words } : place;
+  };
+
+  // Follow the phone whenever Beacon is open, so the exact location is ready before it is needed.
+  const canLocate = access === 'on' || access === 'approx';
+  useEffect(() => {
+    if (!canLocate) return;
+    return followPlace((next) => {
+      const best = betterPlace(bestPlace.current, next);
+      if (alertNow.current) logPlace(alertNow.current.startedAt, next);
+      if (best === bestPlace.current) return;
+      bestPlace.current = best;
+      setPlace(currentPlace());
+      // Look up the street address again after moving, but not too often.
+      const now = Date.now();
+      if (now - lookedUpAt.current < 10_000 || (address.current && metersApart(address.current.place, best) < 20)) return;
+      lookedUpAt.current = now;
+      findAddress(best).then((words) => {
+        if (!words) return;
+        address.current = { place: best, words };
+        setPlace(currentPlace());
+      });
+    });
+  }, [canLocate]);
+
+  // The location is the most important part, so ask for it as soon as there is someone to send it to.
+  const asked = useRef<Promise<void> | null>(null);
+  const askForLocation = () => (asked.current ??= turnOnLocation('ask').then(setAccess));
+  const mustAsk = loaded && people.length > 0 && access === 'ask';
+  useEffect(() => {
+    if (mustAsk) askForLocation();
+  }, [mustAsk]);
+
+  /** Waits for an exact location, but never holds up a call for help for long. */
+  const waitForPlace = async () => {
+    const began = Date.now();
+    hurry.current = false;
+    while (!hurry.current && !isExact(bestPlace.current, Date.now())) {
+      const waited = Date.now() - began;
+      const state = await locationAccess();
+      if (state === 'blocked' || state === 'off' || waited > (bestPlace.current ? 6000 : 15000)) break;
+      if (state === 'approx' && bestPlace.current) break; // it can't get any better
+      await new Promise((go) => setTimeout(go, 250));
+    }
   };
 
   // Pick up where we left off, even if the phone closed Beacon during an alert.
@@ -66,7 +113,6 @@ export default function App() {
       setAccess(savedAccess);
       if (savedAlert) {
         setAlert(savedAlert.result === 'opening' ? { ...savedAlert, result: 'unknown' } : savedAlert);
-        bestPlace.current = startLocating();
         if (savedRecord.sound && !savedAlert.stopped) startSound(savedAlert.startedAt);
       }
       setAutoStart(savedAuto);
@@ -75,16 +121,7 @@ export default function App() {
     })();
   }, []);
 
-  // Follow the phone and write down each location for as long as the alert is on.
   const startedAt = alert?.startedAt;
-  useEffect(() => {
-    if (!startedAt) return;
-    return followPlace((place) => {
-      latestPlace.current = place;
-      logPlace(startedAt, place);
-    });
-  }, [startedAt]);
-
   // A phone call can stop the sound recording. Start it again when Beacon is back on screen.
   const wantsSound = !!alert && !alert.stopped && record.sound;
   useEffect(() => {
@@ -137,17 +174,25 @@ export default function App() {
     const current = alertNow.current;
     if (!current || texting.current) return;
     texting.current = true;
-    const place = currentPlace();
-    const result = await openText(people, helpText(place, Date.now(), showTime(Date.now())));
+    setFinding(true);
+    await waitForPlace();
+    setFinding(false);
+    // They may have tapped I'm safe while we were looking.
+    if (alertNow.current?.startedAt !== current.startedAt) {
+      texting.current = false;
+      return;
+    }
+    const now = Date.now();
+    const here = currentPlace();
+    const result = await openText(people, helpText(here, now, showTime(now)));
     texting.current = false;
     if (alertNow.current?.startedAt === current.startedAt) {
-      setAlert({ ...alertNow.current, result: mergeResult(alertNow.current.result, result) });
+      setAlert({ ...alertNow.current, result: mergeResult(alertNow.current.result, result), located: alertNow.current.located || (isExact(here, now) && result !== 'cancelled') });
     }
   };
 
   const startCountdown = () => {
-    latestPlace.current = null;
-    bestPlace.current = startLocating();
+    if (access === 'ask') askForLocation();
     setScreen('countdown');
   };
 
@@ -239,9 +284,9 @@ export default function App() {
       <StatusBar style={counting || !t.isDark ? 'dark' : 'light'} />
       <View style={{ flex: 1, backgroundColor: t.ground }}>
         {alert ? (
-          <After people={people} alert={alert} outlets={outlets} words={wordsToPost} record={record} onStop={stopRecording} onSendSound={sendSound} onPosted={markPosted} onText={text} onSafe={safe} />
+          <After people={people} alert={alert} outlets={outlets} words={wordsToPost} record={record} onStop={stopRecording} onSendSound={sendSound} onPosted={markPosted} onText={text} place={place} finding={finding} onHurry={() => { hurry.current = true; }} onSafe={safe} />
         ) : counting ? (
-          <Countdown people={people} onDone={countdownDone} onCancel={() => setScreen('home')} />
+          <Countdown people={people} place={place} onDone={countdownDone} onCancel={() => setScreen('home')} />
         ) : screen === 'people' ? (
           <People people={people} onSave={keepPeople} onBack={() => setScreen('home')} />
         ) : screen === 'outlets' ? (
@@ -258,7 +303,7 @@ export default function App() {
           />
         ) : (
           <Home
-            people={people} outlets={outletNames(outlets)} record={record} access={access} onAlert={startCountdown} onPeople={() => setScreen('people')} onOutlets={() => setScreen('outlets')} onRecording={() => setScreen('recording')} onVoice={() => setScreen('voice')}
+            people={people} outlets={outletNames(outlets)} record={record} access={access} place={place} onAlert={startCountdown} onPeople={() => setScreen('people')} onOutlets={() => setScreen('outlets')} onRecording={() => setScreen('recording')} onVoice={() => setScreen('voice')}
             onLocation={async () => setAccess(await turnOnLocation(access))}
           />
         )}

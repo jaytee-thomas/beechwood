@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkPerson, cleanPhone, helpText, joinNames, mergeResult, secondsLeft, showPhone } from './alert.ts';
+import { betterPlace, checkPerson, cleanPhone, helpText, isExact, joinNames, metersApart, mergeResult, secondsLeft, showPhone } from './alert.ts';
 
 const mom = { id: '1', name: 'Mom', phone: '+12565550142' };
 const dre = { id: '2', name: 'Dre', phone: '+12565550117' };
@@ -34,7 +34,7 @@ test('names read naturally', () => {
 test('the text is honest about where the location came from', () => {
   const now = 10_000_000;
   const place = { latitude: 34.7, longitude: -86.6, accuracyMeters: 10, at: now };
-  assert.match(helpText(place, now, '9:41 PM'), /I am here: https:\/\/maps\.google\.com\/\?q=34\.700000,-86\.600000\nGPS 34\.700000, -86\.600000 \(within 33 ft\)\nSent 9:41 PM/);
+  assert.match(helpText(place, now, '9:41 PM'), /^I need help\. I am here:\nGPS 34\.700000, -86\.600000 \(within 33 ft\)\nhttps:\/\/maps\.google\.com\/\?q=34\.700000,-86\.600000\nPlease call me now\. Sent 9:41 PM/);
   assert.match(helpText({ ...place, at: now - 12 * 60000 }, now, ''), /I was here 12 minutes ago/);
   assert.match(helpText(null, now, ''), /could not find my location/);
 });
@@ -49,4 +49,19 @@ test('the countdown follows the clock', () => {
   assert.equal(secondsLeft(3000, 0), 3);
   assert.equal(secondsLeft(3000, 2001), 1);
   assert.equal(secondsLeft(3000, 9000), 0);
+});
+
+test('the most exact recent location wins, and an old one never does', () => {
+  const at = (accuracyMeters: number | null, when: number) => ({ latitude: 34.7, longitude: -86.6, accuracyMeters, at: when });
+  const exact = at(5, 100_000);
+  assert.equal(betterPlace(null, exact), exact);
+  assert.equal(betterPlace(exact, at(900, 105_000)), exact);
+  const moved = at(40, 120_000);
+  assert.equal(betterPlace(exact, moved), moved);
+  assert.equal(betterPlace(moved, exact), moved);
+  assert.equal(isExact(exact, 110_000), true);
+  assert.equal(isExact(at(900, 100_000), 110_000), false);
+  assert.equal(isExact(at(null, 100_000), 110_000), false);
+  assert.equal(isExact(exact, 200_000), false);
+  assert.ok(Math.abs(metersApart(exact, { ...exact, latitude: 34.701 }) - 111) < 1);
 });

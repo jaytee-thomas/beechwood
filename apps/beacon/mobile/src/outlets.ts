@@ -21,7 +21,7 @@ const CALL_FOR_HELP = 'I need help. If you know me, please call me or check on m
 
 /** Public posts carry the time, because people may see them hours later. */
 export function postText(place: Place | null, now: number, time: string): string {
-  const where = place ? `\n${whereLines(place, now)}` : '';
+  const where = place ? `\n${whereLines(place, now, false)}` : '';
   return `${CALL_FOR_HELP}${where}\nPosted ${time}.`;
 }
 export const SAFE_POST = 'Update: I am safe now. Thank you for checking on me.';

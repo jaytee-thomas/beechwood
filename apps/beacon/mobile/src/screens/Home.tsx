@@ -1,12 +1,13 @@
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { recordingLabel, type Person, type RecordSettings } from '../alert';
+import { recordingLabel, type Person, type Place, type RecordSettings } from '../alert';
 import type { LocationAccess } from '../phone';
 import { amber, font, forest, useTheme } from '../theme';
-import { Initial, Lighthouse, LinkButton, Panel, Title, Words } from '../ui';
+import { Where } from '../Where';
+import { Button, Initial, Lighthouse, LinkButton, Panel, Title, Words } from '../ui';
 
-export function Home({ people, outlets, record, access, onAlert, onPeople, onOutlets, onRecording, onVoice, onLocation }: {
-  people: Person[]; outlets: string[]; record: RecordSettings; access: LocationAccess; onAlert: () => void; onPeople: () => void; onOutlets: () => void; onRecording: () => void; onVoice: () => void; onLocation: () => void;
+export function Home({ people, outlets, record, access, onAlert, onPeople, onOutlets, onRecording, onVoice, onLocation, place }: {
+  people: Person[]; outlets: string[]; record: RecordSettings; access: LocationAccess; onAlert: () => void; onPeople: () => void; onOutlets: () => void; onRecording: () => void; onVoice: () => void; onLocation: () => void; place: Place | null;
 }) {
   const t = useTheme();
   const edge = useSafeAreaInsets();
@@ -45,6 +46,27 @@ export function Home({ people, outlets, record, access, onAlert, onPeople, onOut
           {ready ? 'You get 3 seconds to cancel,\nthen tap Send.' : 'Pick up to 3 people who will answer.'}
         </Words>
       </View>
+      {ready && access !== 'on' && (
+        <Panel style={{ gap: 10, borderWidth: 2, borderColor: t.problem }}>
+          <Words accessibilityRole="header" style={{ fontFamily: font.heavy, fontSize: 19, color: t.problem }}>
+            {access === 'approx' ? 'Your exact location is off' : 'Your location is off'}
+          </Words>
+          <Words>
+            {access === 'approx'
+              ? 'Your messages can only give a rough area. In Settings, tap Location, then turn on Precise Location.'
+              : access === 'off' ? "Location is off for your whole phone, so your messages can't say where you are. In Settings, go to Privacy & Security, then Location Services, and turn it on."
+              : access === 'blocked' ? "Your messages can't say where you are. In Settings, tap Location, then While Using the App, and turn on Precise Location."
+              : "Your messages can't say where you are until you allow it."}
+          </Words>
+          <Button label={access === 'ask' ? 'Turn on location' : 'Open Settings'} color={amber} ink={forest} onPress={onLocation} />
+        </Panel>
+      )}
+      {ready && (access === 'on' || access === 'approx') && (
+        <Panel style={{ gap: 2 }}>
+          <Words style={{ color: t.muted, fontSize: 15, lineHeight: 21 }}>Your location right now</Words>
+          <Where place={place} />
+        </Panel>
+      )}
       {ready && (
         <Panel style={{ paddingTop: 6 }}>
           <View style={styles.row}>
@@ -72,14 +94,6 @@ export function Home({ people, outlets, record, access, onAlert, onPeople, onOut
             </Words>
             <LinkButton label={record.sound || record.video ? 'Edit' : 'Set up'} name="Set up recording" onPress={onRecording} />
           </View>
-          {access === 'on' ? (
-            <Words style={{ color: t.muted, fontSize: 15, lineHeight: 20, marginTop: 2 }}>Your GPS location goes in every message.</Words>
-          ) : (
-            <View style={[styles.row, { marginTop: 4 }]}>
-              <Words style={{ color: t.problem, fontSize: 15, lineHeight: 20, flex: 1 }}>Location is off, so your text won't say where you are.</Words>
-              <LinkButton label="Turn on" name="Turn on location" onPress={onLocation} />
-            </View>
-          )}
         </Panel>
       )}
     </ScrollView>
