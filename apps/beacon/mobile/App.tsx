@@ -3,7 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { NO_ME, NO_RECORDING, SAFE_TEXT, betterPlace, helpText, isExact, mergeResult, metersApart, whereLines, showTime, type ActiveAlert, type Me, type Person, type Place, type RecordSettings } from './src/alert';
+import { NO_ME, NO_RECORDING, SAFE_TEXT, betterPlace, helpText, isExact, isOld, mergeResult, metersApart, whereLines, showTime, type ActiveAlert, type Me, type Person, type Place, type RecordSettings } from './src/alert';
 import { beginEvidence, listSaved, onCollected, logPlace, readable } from './src/evidence';
 import { NO_OUTLETS, SAFE_POST, outletNames, postText, type OutletSettings } from './src/outlets';
 import { findAddress, followPlace, locationAccess, openText, turnOnLocation, type LocationAccess } from './src/phone';
@@ -183,7 +183,13 @@ export default function App() {
   // Start from Siri, or from just opening Beacon if the person chose that.
   const startByVoice = useRef(() => {});
   startByVoice.current = () => {
-    if (isOurOwnStart() || alertNow.current || screen === 'countdown') return;
+    if (isOurOwnStart() || screen === 'countdown') return;
+    // Asking for help again must never be ignored, so an old alert gives way and a recent one sends again.
+    if (alertNow.current) {
+      if (isOld(alertNow.current, Date.now())) newAlert();
+      else text();
+      return;
+    }
     if (people.length) startCountdown();
     else setScreen('people');
   };
@@ -195,7 +201,7 @@ export default function App() {
       if (state === 'background') away = true;
       if (state !== 'active' || !away) return;
       away = false;
-      if (screen === 'home' && people.length) startByVoice.current();
+      if (screen === 'home' && !alertNow.current && people.length) startByVoice.current();
     });
     return () => sub.remove();
   }, [loaded, autoStart, screen, people.length]);
@@ -333,6 +339,12 @@ export default function App() {
   const startCountdown = () => {
     if (access === 'ask') askForLocation();
     setScreen('countdown');
+  };
+
+  /** Ends an old alert quietly and starts again. */
+  const newAlert = async () => {
+    await safe(false);
+    startCountdown();
   };
 
   const countdownDone = async () => {
@@ -476,7 +488,7 @@ export default function App() {
       <StatusBar style={counting || !t.isDark ? 'dark' : 'light'} />
       <View style={{ flex: 1, backgroundColor: t.ground }}>
         {alert ? (
-          <After people={people} alert={alert} outlets={outlets} words={wordsToPost} record={record} onStop={stopRecording} onSendSound={sendSound} onPosted={markPosted} onText={text} place={place} finding={finding} onHurry={() => { hurry.current = true; }} connections={connections} onRetry={() => postByItself(Object.keys(alert.auto ?? {}).filter((id) => alert.auto?.[id] === 'failed'))} onHelplines={() => setScreen('helplines')} onSafe={safe} clips={record.send && clipsTo ? { to: clipsTo, sent: clipsSent } : null} />
+          <After people={people} alert={alert} outlets={outlets} words={wordsToPost} record={record} onStop={stopRecording} onSendSound={sendSound} onPosted={markPosted} onText={text} place={place} finding={finding} onHurry={() => { hurry.current = true; }} connections={connections} onRetry={() => postByItself(Object.keys(alert.auto ?? {}).filter((id) => alert.auto?.[id] === 'failed'))} onHelplines={() => setScreen('helplines')} onSafe={safe} onNew={newAlert} clips={record.send && clipsTo ? { to: clipsTo, sent: clipsSent } : null} />
         ) : counting ? (
           <Countdown people={people} auto={accountNames} sendsItself={sendsItself} place={place} onDone={countdownDone} onCancel={() => setScreen('home')} />
         ) : step === 1 ? (

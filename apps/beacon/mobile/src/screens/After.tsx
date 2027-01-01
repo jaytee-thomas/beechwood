@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { gpsLine, mapLink, type ActiveAlert, type Person, type Place, type RecordSettings, type TextResult } from '../alert';
+import { gpsLine, isOld, mapLink, sinceWhen, type ActiveAlert, type Person, type Place, type RecordSettings, type TextResult } from '../alert';
 import type { Connection } from '../connect';
 import { APPS, SAFE_POST, type OutletSettings } from '../outlets';
 import { call, copy, openApp, openEmail, openShareMenu, openSite, startText } from '../phone';
@@ -27,11 +27,11 @@ const STATUS: Record<TextResult, { title: string; more: string }> = {
   unavailable: { title: 'This device could not open a text', more: 'Call someone now.' },
 };
 
-export function After({ people, alert, outlets, words, record, onPosted, onText, onStop, onSendSound, onSafe, place, finding, onHurry, connections, onRetry, onHelplines, clips }: {
+export function After({ people, alert, outlets, words, record, onPosted, onText, onStop, onSendSound, onSafe, onNew, place, finding, onHurry, connections, onRetry, onHelplines, clips }: {
   people: Person[]; alert: ActiveAlert; outlets: OutletSettings; words: (isPublic: boolean) => string;
   record: RecordSettings; onStop: () => Promise<void>; onSendSound: () => Promise<boolean>;
   place: Place | null; finding: boolean; onHurry: () => void;
-  connections: Connection[]; onRetry: () => void; onHelplines: () => void;
+  connections: Connection[]; onRetry: () => void; onHelplines: () => void; onNew: () => void;
   clips: { to: string; sent: number } | null;
   onPosted: (id: string) => void; onText: () => void; onSafe: (tellThem: boolean) => void;
 }) {
@@ -51,7 +51,7 @@ export function After({ people, alert, outlets, words, record, onPosted, onText,
   const recordingWords = [record.sound && sound && 'sound', record.video && video === 'on' && 'video'].filter(Boolean).join(' and ');
   const status = finding ? { title: 'Finding your exact location', more: 'Your text opens as soon as it is ready.' } : STATUS[alert.result];
   const [copied, setCopied] = useState(false);
-  const since = new Date(alert.startedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const since = sinceWhen(alert.startedAt, Date.now());
   const dial = async (number: string) => setProblem((await call(number)) ? '' : 'This device could not start a call.');
 
   const places = [
@@ -79,9 +79,16 @@ export function After({ people, alert, outlets, words, record, onPosted, onText,
     <ScrollView contentContainerStyle={[styles.page, { paddingTop: edge.top + 20 }]}>
       <View style={{ paddingHorizontal: 8, gap: 8 }}>
         <Words style={{ color: t.isDark ? t.beam : t.muted, fontFamily: font.bold }}>Beacon on since {since}</Words>
-        <Title>{status.title}</Title>
-        <Words accessibilityLiveRegion="polite" style={{ color: t.muted }}>{status.more}</Words>
+        <Title>{isOld(alert, Date.now()) ? 'An old alert is still on' : status.title}</Title>
+        <Words accessibilityLiveRegion="polite" style={{ color: t.muted }}>{isOld(alert, Date.now()) ? 'This is not the home screen.' : status.more}</Words>
       </View>
+      {isOld(alert, Date.now()) && (
+        <Panel style={{ gap: 10, borderWidth: 2, borderColor: amber }}>
+          <Words style={{ fontFamily: font.bold }}>Do you need help right now?</Words>
+          <Button label="Yes, send a new alert" color={amber} ink={forest} onPress={onNew} />
+          <Button label="No, go to the home screen" outline={t.outline} onPress={() => onSafe(false)} />
+        </Panel>
+      )}
       {alert.why && alert.result !== 'auto' && !finding && (
         <Words style={{ color: t.problem, paddingHorizontal: 8 }}>Why Messages opened: {WHY[alert.why]} Fix it from the home screen after this alert.</Words>
       )}

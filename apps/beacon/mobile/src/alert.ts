@@ -20,6 +20,17 @@ export type WhyMessages = 'not set up' | 'did not run' | 'no answer';
 // posted: the outlets opened during this alert, so they can get an "I'm safe" update too.
 export type ActiveAlert = { startedAt: number; result: TextResult; posted?: string[]; stopped?: boolean; located?: boolean; why?: WhyMessages; auto?: Record<string, SendState>; reached?: Record<string, Reached> };
 
+/** An alert this old was probably left on by mistake. Beacon asks, but never turns one off by itself. */
+export const isOld = (a: ActiveAlert, now: number) => now - a.startedAt > 60 * 60_000;
+
+/** "7:08 PM" today, or "Thu, Dec 31, 7:08 PM" for any other day. */
+export function sinceWhen(startedAt: number, now: number): string {
+  const then = new Date(startedAt);
+  const time = then.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (then.toDateString() === new Date(now).toDateString()) return time;
+  return `${then.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}, ${time}`;
+}
+
 export const MAX_PEOPLE = 20;
 export const COUNTDOWN_SECONDS = 3;
 

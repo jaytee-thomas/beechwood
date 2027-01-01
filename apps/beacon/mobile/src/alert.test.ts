@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { betterPlace, checkPerson, cleanPhone, helpText, isExact, joinNames, metersApart, mergeResult, secondsLeft, showPhone } from './alert.ts';
+import { isOld, sinceWhen, betterPlace, checkPerson, cleanPhone, helpText, isExact, joinNames, metersApart, mergeResult, secondsLeft, showPhone } from './alert.ts';
 
 const mom = { id: '1', name: 'Mom', phone: '+12565550142' };
 const dre = { id: '2', name: 'Dre', phone: '+12565550117' };
@@ -66,4 +66,13 @@ test('the most exact recent location wins, and an old one never does', () => {
   assert.equal(isExact(at(null, 100_000), 110_000), false);
   assert.equal(isExact(exact, 200_000), false);
   assert.ok(Math.abs(metersApart(exact, { ...exact, latitude: 34.701 }) - 111) < 1);
+});
+
+test('an old alert is noticed and says which day it started', () => {
+  const start = new Date(2026, 11, 31, 19, 8).getTime();
+  const alert = { startedAt: start, result: 'cancelled' as const };
+  assert.equal(isOld(alert, start + 59 * 60_000), false);
+  assert.equal(isOld(alert, start + 14 * 3600_000), true);
+  assert.match(sinceWhen(start, start + 60_000), /^7:08/);
+  assert.match(sinceWhen(start, start + 14 * 3600_000), /Dec 31.*7:08/);
 });
