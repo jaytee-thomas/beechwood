@@ -25,7 +25,7 @@ export function Setup({ onLocation, onRecord, onDone }: {
   const record = async () => {
     const sound = await askForSound();
     const video = await askForVideo();
-    await onRecord(() => ({ sound, video }));
+    await onRecord((now) => ({ ...now, sound, video }));
     onDone();
   };
 

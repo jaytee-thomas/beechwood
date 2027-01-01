@@ -8,7 +8,7 @@ export type Place = { latitude: number; longitude: number; accuracyMeters: numbe
 
 // What happened to the text, as far as the phone tells us.
 //   unknown: the phone can't say (Android never does)
-//   auto: the Beacon server sent it, with no tap
+//   auto: it went out with no tap, through the Beacon server or the Shortcuts app
 //   unavailable: this device can't open a text (an iPad without texting, for example)
 export type TextResult = 'opening' | 'sent' | 'cancelled' | 'unknown' | 'unavailable' | 'auto';
 // stopped: the person stopped the recording.
@@ -131,8 +131,9 @@ export function secondsLeft(endsAt: number, now: number): number {
 }
 
 // Both start off. Turning one on is how the person agrees to be recorded.
-export type RecordSettings = { sound: boolean; video: boolean };
-export const NO_RECORDING: RecordSettings = { sound: false, video: false };
+// send: clips also go to connected private accounts while it records
+export type RecordSettings = { sound: boolean; video: boolean; send: boolean };
+export const NO_RECORDING: RecordSettings = { sound: false, video: false, send: true };
 export function recordingLabel(r: RecordSettings): string {
   if (r.sound && r.video) return 'sound and video';
   return r.sound ? 'sound' : r.video ? 'video' : 'off';

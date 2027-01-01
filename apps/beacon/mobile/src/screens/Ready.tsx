@@ -7,15 +7,15 @@ import type { LocationAccess } from '../phone';
 import { font, useTheme } from '../theme';
 import { How, Panel, Title, Words } from '../ui';
 
-export function Ready({ people, byServer, connected, outlets, record, access }: {
-  people: Person[]; byServer: boolean; connected: string[]; outlets: OutletSettings; record: RecordSettings; access: LocationAccess;
+export function Ready({ people, byServer, byShortcut, connected, clipsTo, outlets, record, access }: {
+  people: Person[]; byServer: boolean; byShortcut: boolean; connected: string[]; clipsTo: string; outlets: OutletSettings; record: RecordSettings; access: LocationAccess;
 }) {
   const t = useTheme();
   const edge = useSafeAreaInsets();
   const apps = APPS.filter((a) => outlets.apps.includes(a.id));
   const groups: { how: Parameters<typeof How>[0]['kind']; lines: string[] }[] = [
-    { how: 'auto', lines: [access === 'on' ? 'Your exact GPS location goes in every message' : '', record.sound || record.video ? `Records ${recordingLabel(record)} on this phone` : '', byServer ? `Texts and calls ${joinNames(people)}` : '', byServer && outlets.emails.length ? `Emails ${outlets.emails.map((e) => e.name).join(', ')}` : '', ...connected] },
-    { how: 'send', lines: byServer ? [] : [people.length ? `One text to ${joinNames(people)}` : '', outlets.emails.length ? `One email to ${outlets.emails.map((e) => e.name).join(', ')}` : ''] },
+    { how: 'auto', lines: [access === 'on' ? 'Your exact GPS location goes in every message' : '', record.sound || record.video ? `Records ${recordingLabel(record)} on this phone` : '', (record.sound || record.video) && record.send && clipsTo ? `Sends the recording to ${clipsTo} as it happens` : '', byServer ? `Texts and calls ${joinNames(people)}` : byShortcut ? `Texts ${joinNames(people)}` : '', byServer && outlets.emails.length ? `Emails ${outlets.emails.map((e) => e.name).join(', ')}` : '', ...connected] },
+    { how: 'send', lines: byServer ? [] : [people.length && !byShortcut ? `One text to ${joinNames(people)}` : '', outlets.emails.length ? `One email to ${outlets.emails.map((e) => e.name).join(', ')}` : ''] },
     { how: 'tap', lines: apps.filter((a) => !a.copies).map((a) => a.name) },
     { how: 'paste', lines: [...apps.filter((a) => a.copies).map((a) => a.name), ...outlets.sites.map((s) => s.name)] },
     { how: 'call', lines: ['911', ...outlets.numbers.map((n) => n.name)] },

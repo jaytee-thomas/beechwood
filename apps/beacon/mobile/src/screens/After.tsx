@@ -9,6 +9,7 @@ import { isSoundOn } from '../sound';
 import { amber, font, forest, paper, useTheme } from '../theme';
 import { Where } from '../Where';
 import { Button, Initial, LinkButton, Panel, Title, Words } from '../ui';
+import { CLIP_SECONDS } from '../clips';
 import { VideoRecorder, type VideoState } from '../VideoRecorder';
 
 // Say only what we really know. Android never tells an app whether a text was sent.
@@ -17,15 +18,16 @@ const STATUS: Record<TextResult, { title: string; more: string }> = {
   sent: { title: 'You sent your text', more: 'No answer? Call someone now.' },
   unknown: { title: 'Did your text go out?', more: 'Check your messages, or call someone now.' },
   cancelled: { title: 'Your text was not sent', more: 'Open it again, or call someone now.' },
-  auto: { title: 'Your alert went out', more: 'Beacon texted your people for you. See who got it below.' },
+  auto: { title: 'Your alert went out', more: 'Beacon texted your people for you. No answer? Call someone now.' },
   unavailable: { title: 'This device could not open a text', more: 'Call someone now.' },
 };
 
-export function After({ people, alert, outlets, words, record, onPosted, onText, onStop, onSendSound, onSafe, place, finding, onHurry, connections, onRetry, onHelplines }: {
+export function After({ people, alert, outlets, words, record, onPosted, onText, onStop, onSendSound, onSafe, place, finding, onHurry, connections, onRetry, onHelplines, clips }: {
   people: Person[]; alert: ActiveAlert; outlets: OutletSettings; words: (isPublic: boolean) => string;
   record: RecordSettings; onStop: () => Promise<void>; onSendSound: () => Promise<boolean>;
   place: Place | null; finding: boolean; onHurry: () => void;
   connections: Connection[]; onRetry: () => void; onHelplines: () => void;
+  clips: { to: string; sent: number } | null;
   onPosted: (id: string) => void; onText: () => void; onSafe: (tellThem: boolean) => void;
 }) {
   const t = useTheme();
@@ -92,13 +94,13 @@ export function After({ people, alert, outlets, words, record, onPosted, onText,
       </Panel>
       {recording && (
         <Panel style={styles.recording}>
-          {filming && <View style={styles.film}><VideoRecorder startedAt={alert.startedAt} onState={setVideo} /></View>}
+          {filming && <View style={styles.film}><VideoRecorder startedAt={alert.startedAt} secondsPerClip={clips ? CLIP_SECONDS.video : undefined} onState={setVideo} /></View>}
           <View style={{ flex: 1 }}>
             <Words accessibilityLiveRegion="polite" style={{ fontFamily: font.bold, color: recordingWords ? t.ink : t.problem }}>
               {recordingWords ? `Recording ${recordingWords}` : 'Not recording right now'}
             </Words>
             <Words style={{ color: t.muted, fontSize: 15, lineHeight: 21 }}>
-              {recordingWords ? 'Saved on this phone.' : record.video && video === 'done' ? 'Video is saved.' : record.video && video === 'failed' ? 'The camera could not start.' : 'Starting.'}
+              {recordingWords ? clips ? `Sending to ${clips.to} as it records. ${clips.sent} sent so far.` : 'Saved on this phone.' : record.video && video === 'done' ? 'Video is saved.' : record.video && video === 'failed' ? 'The camera could not start.' : 'Starting.'}
             </Words>
           </View>
           <Button label="Stop" name="Stop recording" height={48} size={17} outline={t.outline} onPress={onStop} />
@@ -108,6 +110,7 @@ export function After({ people, alert, outlets, words, record, onPosted, onText,
         <Panel style={{ gap: 10 }}>
           <Words style={{ fontFamily: font.bold }}>Your recording is saved</Words>
           {record.sound && <Button label="Text the sound to your people" height={52} outline={t.outline} onPress={async () => setProblem((await onSendSound()) ? '' : 'This device could not attach the sound. Open Recording from the home screen to share it.')} />}
+          {clips && <Words style={{ color: t.muted, fontSize: 15, lineHeight: 21 }}>{clips.sent} clips sent to {clips.to}.</Words>}
           <Words style={{ color: t.muted, fontSize: 15, lineHeight: 21 }}>Everything from this alert is under Recording on the home screen.</Words>
         </Panel>
       )}

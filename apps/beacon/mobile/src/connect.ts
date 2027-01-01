@@ -21,12 +21,12 @@ export const SERVICES: Service[] = [
     fields: [{ key: 'handle', label: 'Your handle, like name.bsky.social' }, { key: 'password', label: 'App password', secret: true }],
   },
   {
-    kind: 'discord', name: 'Discord', about: 'Posts in a channel on a server you run.', isPublic: false,
+    kind: 'discord', name: 'Discord', about: 'Posts in a channel on a server you run. Can also keep your recordings.', isPublic: false,
     steps: ['On a computer, open your Discord server and pick the channel.', 'Open Edit Channel, Integrations, Webhooks, then New Webhook.', 'Copy the webhook URL and paste it here.'],
     fields: [{ key: 'url', label: 'Webhook URL', secret: true }],
   },
   {
-    kind: 'telegram', name: 'Telegram', about: 'Messages a group or channel.', isPublic: false, site: 'https://t.me/BotFather',
+    kind: 'telegram', name: 'Telegram', about: 'Messages a group or channel. Can also keep your recordings.', isPublic: false, site: 'https://t.me/BotFather',
     steps: ['In Telegram, message BotFather, send /newbot, and copy the token it gives you.', 'Add your new bot to your group.', 'Send /start in that group, then paste the token here. Beacon finds the group.'],
     fields: [{ key: 'token', label: 'Bot token', secret: true }],
   },

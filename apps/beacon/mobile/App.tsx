@@ -4,15 +4,17 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NO_ME, NO_RECORDING, SAFE_TEXT, betterPlace, helpText, isExact, mergeResult, metersApart, whereLines, showTime, type ActiveAlert, type Me, type Person, type Place, type RecordSettings } from './src/alert';
-import { beginEvidence, listSaved, logPlace, readable } from './src/evidence';
+import { beginEvidence, listSaved, onCollected, logPlace, readable } from './src/evidence';
 import { NO_OUTLETS, SAFE_POST, outletNames, postText, type OutletSettings } from './src/outlets';
 import { findAddress, followPlace, locationAccess, openText, turnOnLocation, type LocationAccess } from './src/phone';
 import { After } from './src/screens/After';
 import { sendHard, serviceOf, type Connection, type SendState } from './src/connect';
+import { CLIP_SECONDS, takesClips } from './src/clips';
 import { Connect } from './src/screens/Connect';
 import { Countdown } from './src/screens/Countdown';
 import { Helplines } from './src/screens/Helplines';
 import { Home } from './src/screens/Home';
+import { NoTap } from './src/screens/NoTap';
 import { Numbers } from './src/screens/Numbers';
 import { Outlets } from './src/screens/Outlets';
 import { People } from './src/screens/People';
@@ -22,15 +24,17 @@ import { Setup } from './src/screens/Setup';
 import { Steps } from './src/screens/Steps';
 import { You } from './src/screens/You';
 import { checkTexts, fromBeacon, sendAll, spokenWords, type Reached, type ServerAnswer } from './src/texter';
+import { canUseShortcut, runShortcut } from './src/shortcut';
 import { startSound, stopSound } from './src/sound';
 import { Voice } from './src/screens/Voice';
-import { loadAlert, loadAutoStart, loadMe, loadSetupDone, saveMe, saveSetupDone, loadOutlets, loadPeople, loadRecord, saveAlert, saveAutoStart, saveOutlets, savePeople, saveRecord } from './src/storage';
+import { loadAlert, loadAutoStart, loadMe, loadSetupDone, loadShortcut, saveMe, saveSetupDone, saveShortcut, loadOutlets, loadPeople, loadRecord, saveAlert, saveAutoStart, saveOutlets, savePeople, saveRecord } from './src/storage';
+import { sendClips } from './src/upload';
 import { useTheme } from './src/theme';
 import { addConnection, loadConnections, removeConnection } from './src/vault';
 import { onVoiceStart } from './src/voice';
 import { stopVideo } from './src/VideoRecorder';
 
-type Screen = 'home' | 'people' | 'outlets' | 'recording' | 'voice' | 'connect' | 'helplines' | 'numbers' | 'you' | 'countdown';
+type Screen = 'home' | 'people' | 'outlets' | 'recording' | 'voice' | 'connect' | 'helplines' | 'numbers' | 'you' | 'noTap' | 'countdown';
 
 export default function App() {
   const t = useTheme();
@@ -45,6 +49,8 @@ export default function App() {
   const [access, setAccess] = useState<LocationAccess>('ask');
   const [me, setMe] = useState<Me>(NO_ME);
   const meNow = useRef<Me>(NO_ME);
+  const [shortcut, setShortcut] = useState<string[] | null>(null);
+  const shortcutNow = useRef<string[] | null>(null);
   const [setupDone, setSetupDone] = useState(true);
   const [step, setStep] = useState(0); // 0 means setup isn't open
   const [connections, setConnections] = useState<Connection[]>([]);
@@ -119,8 +125,8 @@ export default function App() {
   // Pick up where we left off, even if the phone closed Beacon during an alert.
   useEffect(() => {
     (async () => {
-      const [savedPeople, savedOutlets, savedRecord, savedAlert, savedAccess, savedAuto, savedConnections, savedMe, savedSetup] = await Promise.all([
-        loadPeople(), loadOutlets(), loadRecord(), loadAlert(), locationAccess(), loadAutoStart(), loadConnections(), loadMe(), loadSetupDone(),
+      const [savedPeople, savedOutlets, savedRecord, savedAlert, savedAccess, savedAuto, savedConnections, savedMe, savedSetup, savedShortcut] = await Promise.all([
+        loadPeople(), loadOutlets(), loadRecord(), loadAlert(), locationAccess(), loadAutoStart(), loadConnections(), loadMe(), loadSetupDone(), loadShortcut(),
       ]);
       recordNow.current = savedRecord;
       setRecord(savedRecord);
@@ -130,6 +136,8 @@ export default function App() {
       setAccess(savedAccess);
       connectionsNow.current = savedConnections;
       setConnections(savedConnections);
+      shortcutNow.current = canUseShortcut ? savedShortcut : null;
+      setShortcut(shortcutNow.current);
       meNow.current = savedMe;
       setMe(savedMe);
       setSetupDone(savedSetup);
@@ -138,7 +146,7 @@ export default function App() {
         // Anything that was mid-way when the phone closed Beacon may not have gone out.
         const auto = Object.fromEntries(Object.entries(savedAlert.auto ?? {}).map(([id, s]) => [id, s === 'sending' ? 'failed' as const : s]));
         setAlert({ ...savedAlert, auto, result: savedAlert.result === 'opening' ? 'unknown' : savedAlert.result });
-        if (savedRecord.sound && !savedAlert.stopped) startSound(savedAlert.startedAt);
+        if (savedRecord.sound && !savedAlert.stopped) startSound(savedAlert.startedAt, soundSeconds());
       }
       setAutoStart(savedAuto);
       setLoaded(true);
@@ -148,11 +156,17 @@ export default function App() {
 
   const startedAt = alert?.startedAt;
   // A phone call can stop the sound recording. Start it again when Beacon is back on screen.
+  const clipAccounts = () => (recordNow.current.send ? connectionsNow.current.filter(takesClips) : []);
+  const soundSeconds = () => (clipAccounts().length ? CLIP_SECONDS.sound : 60);
+  const [clipsSent, setClipsSent] = useState(0);
+  // Each finished clip leaves the phone right away, even after the alert ends.
+  useEffect(() => onCollected((alertId) => { sendClips(alertId, clipAccounts(), setClipsSent); }), []);
+
   const wantsSound = !!alert && !alert.stopped && record.sound;
   useEffect(() => {
     if (!wantsSound || !startedAt) return;
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') startSound(startedAt);
+      if (state === 'active') startSound(startedAt, soundSeconds());
     });
     return () => sub.remove();
   }, [wantsSound, startedAt]);
@@ -227,11 +241,22 @@ export default function App() {
       waiting = people.filter((p) => !answer?.texts.some((x) => x.ok && x.phone === p.phone));
       if (answer) noteServer(current.startedAt, texter, answer);
     }
+    // Next best: the person's own shortcut, which also needs no tap.
+    if (waiting.length && (await byShortcut(words))) waiting = waiting.filter((p) => !shortcutNow.current?.includes(p.phone));
     const result = waiting.length ? await openText(waiting, words) : 'auto';
     texting.current = false;
     if (alertNow.current?.startedAt === current.startedAt) {
       setAlert({ ...alertNow.current, result: mergeResult(alertNow.current.result, result), located: alertNow.current.located || (isExact(here, now) && result !== 'cancelled') });
     }
+  };
+
+  /** Texts through the shortcut. Anything short of a clear yes means Messages should open instead. */
+  const byShortcut = async (words: string) => !!shortcutNow.current && (await runShortcut(words)) === 'sent';
+  const keepShortcut = async (on: boolean) => {
+    const next = on ? people.map((p) => p.phone) : null;
+    shortcutNow.current = next;
+    setShortcut(next);
+    return saveShortcut(next).then(() => true, () => false);
   };
 
   /** Shows who was reached, and keeps checking for a minute until each text is delivered. */
@@ -309,15 +334,16 @@ export default function App() {
     // Saved before the text opens, because Android may close Beacon while Messages is on screen.
     const now = Date.now();
     beginEvidence(now);
+    setClipsSent(0);
     await setAlert({ startedAt: now, result: 'opening' });
     // Android only lets sound carry on behind the text app if it started first. Never wait long for it.
-    if (record.sound) await Promise.race([startSound(now), new Promise((go) => setTimeout(go, 1500))]);
+    if (record.sound) await Promise.race([startSound(now, soundSeconds()), new Promise((go) => setTimeout(go, 1500))]);
     await text();
   };
 
   const safe = async (tellThem: boolean) => {
     // If they close the "I'm safe" text without sending it, Beacon stays on.
-    if (tellThem && !(await followUp('I am safe now', SAFE_TEXT)) && (await openText(people, SAFE_TEXT)) === 'cancelled') return;
+    if (tellThem && !(await followUp('I am safe now', SAFE_TEXT)) && !(await byShortcut(SAFE_TEXT)) && (await openText(people, SAFE_TEXT)) === 'cancelled') return;
     if (tellThem) {
       const reached = alertNow.current?.auto ?? {};
       for (const c of connectionsNow.current) {
@@ -370,7 +396,7 @@ export default function App() {
     return saveMe(next).then(() => true, () => false);
   };
 
-  const STEPS = 7;
+  const STEPS = canUseShortcut ? 8 : 7;
   const nextStep = () => {
     if (step < STEPS) return setStep(step + 1);
     saveSetupDone();
@@ -431,27 +457,33 @@ export default function App() {
   if (!loaded || (!fontsReady && !fontProblem)) return <View style={{ flex: 1, backgroundColor: t.ground }} />;
 
   const byServer = connections.some((c) => c.kind === 'texts');
+  const sendsItself = byServer || !!shortcut;
+  const rest = canUseShortcut ? step - 1 : step; // the steps after the iPhone-only one
   const accountNames = connections.filter((c) => c.kind !== 'texts').map((c) => c.name);
+  const clipsTo = connections.filter(takesClips).map((c) => c.name).join(' and ');
   const counting = !alert && screen === 'countdown';
   return (
     <SafeAreaProvider>
       <StatusBar style={counting || !t.isDark ? 'dark' : 'light'} />
       <View style={{ flex: 1, backgroundColor: t.ground }}>
         {alert ? (
-          <After people={people} alert={alert} outlets={outlets} words={wordsToPost} record={record} onStop={stopRecording} onSendSound={sendSound} onPosted={markPosted} onText={text} place={place} finding={finding} onHurry={() => { hurry.current = true; }} connections={connections} onRetry={() => postByItself(Object.keys(alert.auto ?? {}).filter((id) => alert.auto?.[id] === 'failed'))} onHelplines={() => setScreen('helplines')} onSafe={safe} />
+          <After people={people} alert={alert} outlets={outlets} words={wordsToPost} record={record} onStop={stopRecording} onSendSound={sendSound} onPosted={markPosted} onText={text} place={place} finding={finding} onHurry={() => { hurry.current = true; }} connections={connections} onRetry={() => postByItself(Object.keys(alert.auto ?? {}).filter((id) => alert.auto?.[id] === 'failed'))} onHelplines={() => setScreen('helplines')} onSafe={safe} clips={record.send && clipsTo ? { to: clipsTo, sent: clipsSent } : null} />
         ) : counting ? (
-          <Countdown people={people} auto={accountNames} byServer={byServer} place={place} onDone={countdownDone} onCancel={() => setScreen('home')} />
+          <Countdown people={people} auto={accountNames} sendsItself={sendsItself} place={place} onDone={countdownDone} onCancel={() => setScreen('home')} />
         ) : step === 1 ? (
           <Setup onLocation={askForLocation} onRecord={keepRecord} onDone={nextStep} />
         ) : step > 1 ? (
           <Steps step={step} of={STEPS} next={step === STEPS ? 'Done' : step === 3 && !people.length ? null : 'Next'} onNext={nextStep} onBack={() => (step === 2 && people.length ? setStep(0) : setStep(step - 1))}>
             {step === 2 ? <You me={me} onSave={keepMe} onBack={() => {}} inSetup />
               : step === 3 ? <People people={people} onSave={keepPeople} onBack={() => {}} inSetup />
-              : step === 4 ? <Numbers settings={outlets} onSave={keepOutlets} onBack={() => {}} inSetup />
-              : step === 5 ? <Connect connections={connections} onAdd={keepConnection} onRemove={dropConnection} people={people} me={me} onBack={() => {}} inSetup />
-              : step === 6 ? <Outlets settings={outlets} onSave={keepOutlets} onBack={() => {}} inSetup />
-              : <Ready people={people} connected={accountNames} byServer={byServer} outlets={outlets} record={record} access={access} />}
+              : canUseShortcut && step === 4 ? <NoTap people={people} on={!!shortcut} onSave={keepShortcut} onBack={() => {}} inSetup />
+              : rest === 4 ? <Numbers settings={outlets} onSave={keepOutlets} onBack={() => {}} inSetup />
+              : rest === 5 ? <Connect connections={connections} onAdd={keepConnection} onRemove={dropConnection} people={people} me={me} onBack={() => {}} inSetup />
+              : rest === 6 ? <Outlets settings={outlets} onSave={keepOutlets} onBack={() => {}} inSetup />
+              : <Ready people={people} connected={accountNames} clipsTo={clipsTo} byServer={byServer} byShortcut={!!shortcut} outlets={outlets} record={record} access={access} />}
           </Steps>
+        ) : screen === 'noTap' ? (
+          <NoTap people={people} on={!!shortcut} onSave={keepShortcut} onBack={() => setScreen('home')} />
         ) : screen === 'numbers' ? (
           <Numbers settings={outlets} onSave={keepOutlets} onBack={() => setScreen('home')} />
         ) : screen === 'you' ? (
@@ -461,13 +493,13 @@ export default function App() {
         ) : screen === 'outlets' ? (
           <Outlets settings={outlets} onSave={keepOutlets} onBack={() => setScreen('home')} />
         ) : screen === 'recording' ? (
-          <Recording settings={record} onSave={keepRecord} onBack={() => setScreen('home')} />
+          <Recording clipsTo={clipsTo} settings={record} onSave={keepRecord} onBack={() => setScreen('home')} />
         ) : screen === 'helplines' ? (
           <Helplines onBack={() => setScreen('home')} />
         ) : screen === 'connect' ? (
           <Connect connections={connections} onAdd={keepConnection} onRemove={dropConnection} people={people} me={me} onBack={() => setScreen('home')} />
         ) : screen === 'voice' ? (
-          <Voice
+          <Voice sendsItself={sendsItself}
             autoStart={autoStart} onBack={() => setScreen('home')}
             onSave={async (on) => {
               setAutoStart(on);
@@ -476,7 +508,7 @@ export default function App() {
           />
         ) : (
           <Home
-            people={people} outlets={outletNames(outlets)} record={record} access={access} place={place} connected={connections.map((c) => c.name)} byServer={byServer} onConnect={() => setScreen('connect')} numbers={outlets.numbers.map((n) => n.name)} onNumbers={() => setScreen('numbers')} onYou={() => setScreen('you')} onSetup={setupDone ? null : () => setStep(2)} onHelplines={() => setScreen('helplines')} onAlert={startCountdown} onPeople={() => setScreen('people')} onOutlets={() => setScreen('outlets')} onRecording={() => setScreen('recording')} onVoice={() => setScreen('voice')}
+            people={people} outlets={outletNames(outlets)} record={record} access={access} place={place} connected={connections.map((c) => c.name)} sendsItself={sendsItself} onNoTap={canUseShortcut ? () => setScreen('noTap') : null} notInShortcut={shortcut && !byServer ? people.filter((p) => !shortcut.includes(p.phone)) : []} onConnect={() => setScreen('connect')} numbers={outlets.numbers.map((n) => n.name)} onNumbers={() => setScreen('numbers')} onYou={() => setScreen('you')} onSetup={setupDone ? null : () => setStep(2)} onHelplines={() => setScreen('helplines')} onAlert={startCountdown} onPeople={() => setScreen('people')} onOutlets={() => setScreen('outlets')} onRecording={() => setScreen('recording')} onVoice={() => setScreen('voice')}
             onLocation={async () => setAccess(await turnOnLocation(access))}
           />
         )}

@@ -7,7 +7,7 @@ import { amber, font, forest } from '../theme';
 import { Where } from '../Where';
 import { Button, Words } from '../ui';
 
-export function Countdown({ people, auto, byServer, place, onDone, onCancel }: { people: Person[]; auto: string[]; byServer: boolean; place: Place | null; onDone: () => void; onCancel: () => void }) {
+export function Countdown({ people, auto, sendsItself, place, onDone, onCancel }: { people: Person[]; auto: string[]; sendsItself: boolean; place: Place | null; onDone: () => void; onCancel: () => void }) {
   const edge = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [left, setLeft] = useState(COUNTDOWN_SECONDS);
@@ -24,7 +24,7 @@ export function Countdown({ people, auto, byServer, place, onDone, onCancel }: {
 
   useEffect(() => {
     const endsAt = Date.now() + COUNTDOWN_SECONDS * 1000;
-    AccessibilityInfo.announceForAccessibility(`Your ${byServer ? 'alert goes out' : 'text opens'} in 3 seconds. Tap Cancel to stop.`);
+    AccessibilityInfo.announceForAccessibility(`Your ${sendsItself ? 'alert goes out' : 'text opens'} in 3 seconds. Tap Cancel to stop.`);
     const timer = setInterval(() => {
       const now = secondsLeft(endsAt, Date.now());
       setLeft(now);
@@ -44,8 +44,8 @@ export function Countdown({ people, auto, byServer, place, onDone, onCancel }: {
   return (
     <View style={[styles.page, { paddingTop: edge.top + 24, paddingBottom: edge.bottom + 16 }]}>
       <View>
-        <Words accessibilityRole="header" maxFontSizeMultiplier={1.25} style={styles.title}>{byServer ? 'Sending in' : 'Text ready in'}</Words>
-        <Words style={{ color: forest, fontSize: 19, lineHeight: 26, textAlign: 'center' }}>{byServer ? 'To' : 'For'} {joinNames(people)}</Words>
+        <Words accessibilityRole="header" maxFontSizeMultiplier={1.25} style={styles.title}>{sendsItself ? 'Sending in' : 'Text ready in'}</Words>
+        <Words style={{ color: forest, fontSize: 19, lineHeight: 26, textAlign: 'center' }}>{sendsItself ? 'To' : 'For'} {joinNames(people)}</Words>
         {auto.length > 0 && <Words numberOfLines={2} style={{ color: forest, textAlign: 'center' }}>Then posts by itself to {auto.join(', ')}</Words>}
       </View>
       <Words allowFontScaling={false} style={{ color: forest, fontFamily: font.heavy, fontSize: number, lineHeight: number * 1.05, textAlign: 'center' }}>

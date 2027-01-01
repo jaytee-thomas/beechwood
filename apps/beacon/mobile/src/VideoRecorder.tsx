@@ -23,7 +23,7 @@ export const stopVideo = (): Promise<void> => finishClip?.() ?? Promise.resolve(
 
 export type VideoState = 'starting' | 'on' | 'done' | 'failed';
 
-export function VideoRecorder({ startedAt, onState }: { startedAt: number; onState: (state: VideoState) => void }) {
+export function VideoRecorder({ startedAt, secondsPerClip, onState }: { startedAt: number; secondsPerClip?: number; onState: (state: VideoState) => void }) {
   const camera = useRef<CameraView>(null);
   const [allowed, setAllowed] = useState(false);
   const loop = useRef({ ready: false, busy: false, gone: false, filmedMs: 0, misses: 0 });
@@ -42,7 +42,7 @@ export function VideoRecorder({ startedAt, onState }: { startedAt: number; onSta
     const began = Date.now();
     tell.current('on');
     try {
-      await camera.current?.recordAsync({ maxDuration: Math.floor(leftMs / 1000), codec: 'avc1' });
+      await camera.current?.recordAsync({ maxDuration: Math.min(secondsPerClip ?? Infinity, Math.floor(leftMs / 1000)), codec: 'avc1' });
     } catch {}
     const lasted = Date.now() - began;
     s.busy = false;
@@ -51,7 +51,7 @@ export function VideoRecorder({ startedAt, onState }: { startedAt: number; onSta
     collect(startedAt, 'video');
     if (s.gone) return;
     if (s.misses >= 5) return tell.current('failed');
-    setTimeout(film, 600);
+    setTimeout(film, lasted < 1500 ? 600 : 50);
   };
 
   useEffect(() => {

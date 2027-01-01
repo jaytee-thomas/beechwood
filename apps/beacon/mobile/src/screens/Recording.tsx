@@ -12,7 +12,8 @@ import { VIDEO_MINUTES, askForVideo } from '../VideoRecorder';
 const LABEL = { sound: 'Sound', video: 'Video', locations: 'List of locations' };
 const showSize = (bytes: number) => (bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`);
 
-export function Recording({ settings, onSave, onBack }: {
+export function Recording({ settings, clipsTo, onSave, onBack }: {
+  clipsTo: string;
   settings: RecordSettings; onSave: (change: (now: RecordSettings) => RecordSettings) => Promise<boolean>; onBack: () => void;
 }) {
   const t = useTheme();
@@ -52,6 +53,11 @@ export function Recording({ settings, onSave, onBack }: {
         <View style={{ borderTopWidth: 1, borderColor: t.ring }}>
           <Switcher label="Record video" on={settings.video} onChange={(on) => flip('video', on)}
             detail={`Films while Beacon is on screen, for up to ${VIDEO_MINUTES} minutes.`} />
+        </View>
+        <View style={{ borderTopWidth: 1, borderColor: t.ring }}>
+          <Switcher label="Send clips while recording" on={settings.send}
+            detail={clipsTo ? `Goes to ${clipsTo} every few seconds, so it is safe if someone takes your phone. Everyone there can play it.` : 'Keeps your recording safe if someone takes your phone. Connect Discord or Telegram to use it.'}
+            onChange={async (on) => { if (!(await onSave((now) => ({ ...now, send: on })))) setProblem("Your phone couldn't save that. Free up some space and try again."); }} />
         </View>
       </Panel>
       {!!problem && <Words accessibilityLiveRegion="assertive" style={{ color: t.problem, paddingHorizontal: 8 }}>{problem}</Words>}

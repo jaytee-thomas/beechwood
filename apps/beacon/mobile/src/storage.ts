@@ -41,6 +41,17 @@ const SETUP = 'beacon.setupDone';
 export const loadSetupDone = async () => (await read<boolean>(SETUP)) === true;
 export const saveSetupDone = () => AsyncStorage.setItem(SETUP, 'true').catch(() => {});
 
+// The numbers that were in the shortcut when it was tested, or null when it is off.
+const SHORTCUT = 'beacon.shortcut';
+export const loadShortcut = () => read<string[]>(SHORTCUT);
+export const saveShortcut = (phones: string[] | null) => AsyncStorage.setItem(SHORTCUT, JSON.stringify(phones));
+
+// Which clips already left the phone, so a restart doesn't send them twice.
+type SentClips = { startedAt: number; keys: string[] };
+const SENT_CLIPS = 'beacon.sentClips';
+export const loadSentClips = () => read<SentClips>(SENT_CLIPS);
+export const saveSentClips = (s: SentClips) => AsyncStorage.setItem(SENT_CLIPS, JSON.stringify(s));
+
 const AUTO_START = 'beacon.autoStart';
 export const loadAutoStart = async () => (await read<boolean>(AUTO_START)) === true;
 export const saveAutoStart = (on: boolean) => AsyncStorage.setItem(AUTO_START, JSON.stringify(on));
@@ -48,7 +59,7 @@ export const saveAutoStart = (on: boolean) => AsyncStorage.setItem(AUTO_START, J
 const RECORD = 'beacon.record';
 export async function loadRecord(): Promise<RecordSettings> {
   const r = await read<Partial<RecordSettings>>(RECORD);
-  return { sound: r?.sound === true, video: r?.video === true };
+  return { sound: r?.sound === true, video: r?.video === true, send: r?.send !== false };
 }
 export const saveRecord = (r: RecordSettings) => AsyncStorage.setItem(RECORD, JSON.stringify(r));
 

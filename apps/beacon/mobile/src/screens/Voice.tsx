@@ -4,7 +4,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { font, useTheme } from '../theme';
 import { LinkButton, Panel, Switcher, Title, Words } from '../ui';
 
-export function Voice({ autoStart, onSave, onBack }: { autoStart: boolean; onSave: (on: boolean) => Promise<boolean>; onBack: () => void }) {
+const STEPS = ['Open the Settings app, then tap Action Button.', 'Swipe to Shortcut and tap Choose a Shortcut.', 'Pick Beacon, then Start Beacon.'];
+
+export function Voice({ autoStart, sendsItself, onSave, onBack }: { autoStart: boolean; sendsItself: boolean; onSave: (on: boolean) => Promise<boolean>; onBack: () => void }) {
   const t = useTheme();
   const edge = useSafeAreaInsets();
   const [problem, setProblem] = useState('');
@@ -13,9 +15,22 @@ export function Voice({ autoStart, onSave, onBack }: { autoStart: boolean; onSav
     <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 16, gap: 18, paddingTop: edge.top + 8, paddingBottom: edge.bottom + 16 }}>
       <View style={{ alignSelf: 'flex-start', paddingHorizontal: 8 }}><LinkButton label="Back" onPress={onBack} /></View>
       <View style={{ paddingHorizontal: 8, gap: 8 }}>
-        <Title>Start by voice</Title>
-        <Words style={{ color: t.muted }}>You still get 3 seconds to cancel, and you still tap Send.</Words>
+        <Title>Start fast</Title>
+        <Words style={{ color: t.muted }}>{sendsItself ? 'You get 3 seconds to cancel. Then it sends and records by itself.' : 'You get 3 seconds to cancel, then you tap Send.'}</Words>
       </View>
+      {siri && (
+        <Panel style={{ gap: 10 }}>
+          <Words accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 22, lineHeight: 28 }}>Hold the Action Button</Words>
+          <Words style={{ color: t.muted }}>The fastest way, on iPhones with the small button above the volume keys. Set it up one time:</Words>
+          {STEPS.map((s, i) => (
+            <View key={s} style={{ flexDirection: 'row', gap: 10 }}>
+              <Words style={{ fontFamily: font.bold }}>{i + 1}.</Words>
+              <Words style={{ flex: 1 }}>{s}</Words>
+            </View>
+          ))}
+          <Words style={{ color: t.muted }}>If your phone is locked, it has to see your face first. Apple does not let any app skip that.</Words>
+        </Panel>
+      )}
       <Panel style={{ gap: 6 }}>
         <Words style={{ fontFamily: font.bold, fontSize: 22, lineHeight: 28 }}>{siri ? '"Hey Siri, start Beacon"' : '"Hey Google, open Beacon"'}</Words>
         <Words style={{ color: t.muted }}>

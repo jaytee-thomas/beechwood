@@ -1,14 +1,15 @@
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { recordingLabel, type Person, type Place, type RecordSettings } from '../alert';
+import { joinNames, recordingLabel, type Person, type Place, type RecordSettings } from '../alert';
 import type { LocationAccess } from '../phone';
 import { amber, font, forest, useTheme } from '../theme';
 import { Where } from '../Where';
 import { Button, Initial, Lighthouse, LinkButton, Panel, Title, Words } from '../ui';
 
-export function Home({ people, outlets, record, access, onAlert, onPeople, onOutlets, onRecording, onVoice, onLocation, place, connected, onConnect, onHelplines, numbers, onNumbers, onYou, onSetup, byServer }: {
+export function Home({ people, outlets, record, access, onAlert, onPeople, onOutlets, onRecording, onVoice, onLocation, place, connected, onConnect, onHelplines, numbers, onNumbers, onYou, onSetup, sendsItself, onNoTap, notInShortcut }: {
   people: Person[]; outlets: string[]; record: RecordSettings; access: LocationAccess; onAlert: () => void; onPeople: () => void; onOutlets: () => void; onRecording: () => void; onVoice: () => void; onLocation: () => void; place: Place | null; connected: string[]; onConnect: () => void; onHelplines: () => void;
-  numbers: string[]; onNumbers: () => void; onYou: () => void; onSetup: (() => void) | null; byServer: boolean;
+  numbers: string[]; onNumbers: () => void; onYou: () => void; onSetup: (() => void) | null; sendsItself: boolean;
+  onNoTap: (() => void) | null; notInShortcut: Person[];
 }) {
   const t = useTheme();
   const edge = useSafeAreaInsets();
@@ -25,7 +26,7 @@ export function Home({ people, outlets, record, access, onAlert, onPeople, onOut
         <Words style={{ fontFamily: font.heavy, fontSize: 21, lineHeight: 26 }}>Beacon</Words>
         <View style={{ flex: 1 }} />
         <LinkButton label="Help lines" onPress={onHelplines} />
-        <LinkButton label="Voice" name="Start by voice" onPress={onVoice} />
+        <LinkButton label="Fast start" name="Ways to start fast" onPress={onVoice} />
       </View>
       <Title center>{ready ? 'Need your people?' : 'Who should we text?'}</Title>
       <View style={styles.middle}>
@@ -45,7 +46,7 @@ export function Home({ people, outlets, record, access, onAlert, onPeople, onOut
           </View>
         </View>
         <Words style={{ color: t.muted, textAlign: 'center' }}>
-          {ready ? byServer ? 'You get 3 seconds to cancel,\nthen it sends by itself.' : 'You get 3 seconds to cancel,\nthen tap Send.' : 'Pick people who will answer.'}
+          {ready ? sendsItself ? 'You get 3 seconds to cancel,\nthen it sends by itself.' : 'You get 3 seconds to cancel,\nthen tap Send.' : 'Pick people who will answer.'}
         </Words>
       </View>
       {ready && access !== 'on' && (
@@ -91,6 +92,17 @@ export function Home({ people, outlets, record, access, onAlert, onPeople, onOut
             ))}
             {people.length > 8 && <Words style={{ fontFamily: font.bold, alignSelf: 'center' }}>and {people.length - 7} more</Words>}
           </View>
+          {notInShortcut.length > 0 && (
+            <Words style={{ color: t.problem, fontSize: 15, lineHeight: 21 }}>Your shortcut may not text {joinNames(notInShortcut)}. Add them to it, then test it again.</Words>
+          )}
+          {onNoTap && (
+            <View style={styles.row}>
+              <Words style={{ flex: 1, fontSize: 16, lineHeight: 21 }}>
+                <Words style={{ fontFamily: font.bold, fontSize: 16, lineHeight: 21 }}>Send button </Words>{sendsItself ? 'not needed' : 'you tap it'}
+              </Words>
+              <LinkButton label={sendsItself ? 'Edit' : 'Remove it'} name="Set up texts with no Send button" onPress={onNoTap} />
+            </View>
+          )}
           <View style={[styles.row, { marginTop: 6 }]}>
             <Words numberOfLines={3} style={{ flex: 1, fontSize: 16, lineHeight: 21 }}>
               <Words style={{ fontFamily: font.bold, fontSize: 16, lineHeight: 21 }}>Posts by itself to </Words>
