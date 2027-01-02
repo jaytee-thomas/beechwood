@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { missingFrom, readReturn, shortcutLink } from './shortcutLink.ts';
+import { SHORTCUT_NAMES, missingFrom, readReason, readReturn, shortcutLink } from './shortcutLink.ts';
 
 test('the words reach the shortcut unchanged, and the way back is set', () => {
   const words = 'I need help & fast.\nGPS 34.7, -86.6\nhttps://maps.google.com/?q=34.7,-86.6';
@@ -22,4 +22,14 @@ test('knows who the shortcut will not text, unless it uses the list in Beacon', 
   const people = [{ phone: '1' }, { phone: '2' }];
   assert.deepEqual(missingFrom({ name: 'x', phones: ['1'] }, people), [{ phone: '2' }]);
   assert.deepEqual(missingFrom({ name: 'x', phones: [], follows: true }, people), []);
+});
+
+test('either apostrophe works, and the reason for a failure can be read', () => {
+  assert.equal(new Set(SHORTCUT_NAMES).size, 2);
+  for (const n of SHORTCUT_NAMES) assert.equal(new URL(shortcutLink(n, 'x', '1').replace('shortcuts:', 'https:')).searchParams.get('name'), n);
+  const back = 'beacon://texts-failed?id=5&errorCode=1&errorMessage=The%20file%20couldn%E2%80%99t%20be%20found.';
+  assert.equal(readReturn(back, '5'), 'failed');
+  assert.equal(readReason(back), 'The file couldn\u2019t be found.');
+  assert.equal(readReason('beacon://texts-failed?id=5'), '');
+  assert.equal(readReason('beacon://x?errorMessage=%E0%A4%A'), '');
 });

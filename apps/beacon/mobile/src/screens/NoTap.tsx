@@ -4,18 +4,19 @@ import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TEST_TEXT, joinNames, type Person } from '../alert';
 import { copy } from '../phone';
-import { openNewShortcut, runShortcut } from '../shortcut';
+import { openNewShortcut, testShortcut } from '../shortcut';
 import { SHORTCUT_NAME } from '../shortcutLink';
 import { amber, font, forest, useTheme } from '../theme';
 import { Button, How, LinkButton, Panel, Title, Words, useEditing } from '../ui';
 
 export function NoTap({ people, on, onSave, onBack, inSetup }: {
-  people: Person[]; on: boolean; onSave: (on: boolean) => Promise<boolean>; onBack: () => void; inSetup?: boolean;
+  people: Person[]; on: boolean; onSave: (name: string | null) => Promise<boolean>; onBack: () => void; inSetup?: boolean;
 }) {
   const t = useTheme();
   const edge = useSafeAreaInsets();
   const [stage, setStage] = useState<'idle' | 'running' | 'check'>('idle');
   const [note, setNote] = useState('');
+  const [name, setName] = useState(SHORTCUT_NAME);
   useEditing(stage === 'check');
   const strong = (words: string) => <Words style={{ fontFamily: font.bold }}>{words}</Words>;
   const steps = [
@@ -30,13 +31,14 @@ export function NoTap({ people, on, onSave, onBack, inSetup }: {
   const test = async () => {
     setNote('');
     setStage('running');
-    const result = await runShortcut(SHORTCUT_NAME, TEST_TEXT);
+    const { result, name: worked, reason } = await testShortcut(TEST_TEXT);
+    setName(worked);
     setStage(result === 'failed' ? 'idle' : 'check');
-    if (result === 'failed') setNote(`The shortcut did not run. Check that its name is exactly ${SHORTCUT_NAME}, then try again.`);
+    if (result === 'failed') setNote(`The shortcut did not run. Check that its name is ${SHORTCUT_NAME}, then try again.${reason ? ` Your iPhone said: ${reason}` : ''}`);
   };
   const answer = async (gotIt: boolean) => {
     setStage('idle');
-    if (gotIt) setNote((await onSave(true)) ? '' : "Your phone couldn't save that. Try again.");
+    if (gotIt) setNote((await onSave(name)) ? '' : "Your phone couldn't save that. Try again.");
     else setNote('Then Beacon keeps opening Messages for you. Check the steps above and try again.');
   };
 
@@ -53,7 +55,7 @@ export function NoTap({ people, on, onSave, onBack, inSetup }: {
           <Words style={{ fontFamily: font.bold, fontSize: 19 }}>It's on</Words>
           <Words>Now lock your phone and say "Hey Siri, I'm in trouble". The text goes first. Then your phone asks to see your face, so Beacon can open and record.</Words>
           <Words>When you add or remove someone in Beacon, change the shortcut's recipients too.</Words>
-          <Button label="Turn off" height={48} outline={t.outline} onPress={() => onSave(false)} />
+          <Button label="Turn off" height={48} outline={t.outline} onPress={() => onSave(null)} />
         </Panel>
       )}
       <Panel style={{ gap: 12 }}>

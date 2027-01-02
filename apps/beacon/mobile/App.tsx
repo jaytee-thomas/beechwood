@@ -26,7 +26,7 @@ import { Steps } from './src/screens/Steps';
 import { You } from './src/screens/You';
 import { checkTexts, fromBeacon, sendAll, spokenWords, type Reached, type ServerAnswer } from './src/texter';
 import { canUseShortcut, isOurOwnStart, runShortcut } from './src/shortcut';
-import { OLD_SHORTCUT, SHORTCUT_NAME, missingFrom, type SavedShortcut } from './src/shortcutLink';
+import { OLD_SHORTCUT, missingFrom, type SavedShortcut } from './src/shortcutLink';
 import { startSound, stopSound } from './src/sound';
 import { Voice } from './src/screens/Voice';
 import { eraseSettings, loadAlert, loadAutoStart, loadMe, loadSetupDone, loadShortcut, saveMe, saveSetupDone, saveShortcut, loadOutlets, loadPeople, loadRecord, saveAlert, saveAutoStart, saveOutlets, savePeople, saveRecord } from './src/storage';
@@ -279,8 +279,8 @@ export default function App() {
     }
   };
 
-  const keepShortcut = async (on: boolean) => {
-    const next = on ? { name: SHORTCUT_NAME, phones: people.map((p) => p.phone), follows: usedOurPeople() } : null;
+  const keepShortcut = async (name: string | null) => {
+    const next = name ? { name, phones: people.map((p) => p.phone), follows: usedOurPeople() } : null;
     shortcutNow.current = next;
     setShortcut(next);
     return saveShortcut(next).then(() => true, () => false);
@@ -539,14 +539,14 @@ export default function App() {
           <Steps step={step} of={STEPS} next={step === STEPS ? 'Done' : step === 3 && !people.length ? null : 'Next'} onNext={nextStep} onBack={() => (step === 2 && people.length ? setStep(0) : setStep(step - 1))}>
             {step === 2 ? <You me={me} onSave={keepMe} onBack={() => {}} inSetup />
               : step === 3 ? <People people={people} sendsItself={sendsItself} onSave={keepPeople} onBack={() => {}} inSetup />
-              : canUseShortcut && step === 4 ? <NoTap people={people} on={shortcut?.name === SHORTCUT_NAME} onSave={keepShortcut} onBack={() => {}} inSetup />
+              : canUseShortcut && step === 4 ? <NoTap people={people} on={!!shortcut && shortcut.name !== OLD_SHORTCUT} onSave={keepShortcut} onBack={() => {}} inSetup />
               : rest === 4 ? <Numbers settings={outlets} onSave={keepOutlets} onBack={() => {}} inSetup />
               : rest === 5 ? <Connect connections={connections} onAdd={keepConnection} onRemove={dropConnection} people={people} me={me} onBack={() => {}} inSetup />
               : rest === 6 ? <Outlets settings={outlets} onSave={keepOutlets} onBack={() => {}} inSetup />
               : <Ready people={people} connected={accountNames} clipsTo={clipsTo} byServer={byServer} byShortcut={!!shortcut} outlets={outlets} record={record} access={access} words={wordsToPost(false)} />}
           </Steps>
         ) : screen === 'noTap' ? (
-          <NoTap people={people} on={shortcut?.name === SHORTCUT_NAME} onSave={keepShortcut} onBack={() => setScreen('home')} />
+          <NoTap people={people} on={!!shortcut && shortcut.name !== OLD_SHORTCUT} onSave={keepShortcut} onBack={() => setScreen('home')} />
         ) : screen === 'privacy' ? (
           <Privacy onErase={eraseAll} onBack={() => setScreen('home')} />
         ) : screen === 'numbers' ? (
