@@ -15,7 +15,7 @@ import { VideoRecorder, type VideoState } from '../VideoRecorder';
 // Say only what we really know. Android never tells an app whether a text was sent.
 const WHY = {
   'not set up': 'Texts without the Send button are not set up yet.',
-  'did not run': 'Your shortcut did not run. Check its name, and that it is still in the Shortcuts app.',
+  'did not run': 'Your shortcut did not run. Check its name, and that nothing in it is red.',
   'no answer': 'Your shortcut stopped before it finished. Check that Show Compose Sheet is off.',
 };
 const STATUS: Record<TextResult, { title: string; more: string }> = {

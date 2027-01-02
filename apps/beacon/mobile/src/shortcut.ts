@@ -64,15 +64,17 @@ export function runShortcut(name: string, words: string): Promise<ShortcutResult
 
 /** Runs the test, trying each way the name may be spelled. Says which one worked, or why none did. */
 export async function testShortcut(words: string): Promise<{ result: ShortcutResult; name: string; reason: string }> {
-  let why = '';
+  const reasons: string[] = [];
   for (const name of SHORTCUT_NAMES) {
     const result = await runShortcut(name, words);
     if (result !== 'failed') return { result, name, reason: '' };
-    why ||= reason;
+    reasons.push(reason);
     if (reason === STOPPED) break; // the person said no, so don't keep asking
     await new Promise((go) => setTimeout(go, 800)); // let Beacon come all the way back first
   }
-  return { result: 'failed', name: SHORTCUT_NAMES[0], reason: why };
+  // Every wrong name gets the same answer. A different one comes from the shortcut itself, so show that.
+  const odd = reasons.find((r) => r && reasons.filter((x) => x === r).length === 1);
+  return { result: 'failed', name: SHORTCUT_NAMES[0], reason: odd ?? reasons[0] };
 }
 
 export const openNewShortcut = () => Linking.openURL('shortcuts://create-shortcut').then(() => true, () => false);

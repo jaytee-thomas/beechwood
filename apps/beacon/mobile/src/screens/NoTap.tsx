@@ -21,8 +21,8 @@ export function NoTap({ people, on, onSave, onBack, inSetup }: {
   const strong = (words: string) => <Words style={{ fontFamily: font.bold }}>{words}</Words>;
   const steps = [
     <>Tap {strong('Open Shortcuts')} below. If you see {strong('Describe a shortcut')}, don't type in it. Tap {strong('Edit')} at the top.</>,
-    <>Tap {strong('Add Action')} or the search bar. Add these, in this order: {strong('Get Current Location')}, {strong('Get Maps URL')}, {strong('Send Message')}, {strong('Text Sent, Open Beacon')}.</>,
-    <>In Send Message, tap the message box. Pick {strong('Shortcut Input')}, type {strong('I need help. I am here:')} and then pick {strong('Maps URL')}.</>,
+    <>Tap {strong('Add Action')} or the search bar. Add these, in this order: {strong('Get Current Location')}, {strong('Get Maps URL')}, {strong('Send Message')}, {strong('Text Sent, Open Beacon')}. The order matters. Drag a box to move it.</>,
+    <>In Send Message, tap the message box. Pick {strong('Shortcut Input')}, type {strong('I need help. I am here:')} and then pick {strong('Maps URL')}. If Maps URL turns red, the boxes are out of order.</>,
     <>Tap {strong('Recipients')} and add {people.length ? strong(joinNames(people)) : 'your people'}. If someone has two numbers, pick one.</>,
     <>Tap the small arrow on Send Message. Turn {strong('Show Compose Sheet')} off. Older iPhones call it Show When Run. If this is on, Messages keeps opening.</>,
     <>Tap the name at the top, choose Rename, and paste {strong(SHORTCUT_NAME)}.</>,
@@ -34,7 +34,7 @@ export function NoTap({ people, on, onSave, onBack, inSetup }: {
     const { result, name: worked, reason } = await testShortcut(TEST_TEXT);
     setName(worked);
     setStage(result === 'failed' ? 'idle' : 'check');
-    if (result === 'failed') setNote(`The shortcut did not run. Check that its name is ${SHORTCUT_NAME}, then try again.${reason ? ` Your iPhone said: ${reason}` : ''}`);
+    if (result === 'failed') setNote(`The shortcut did not run. ${reason ? `Your iPhone said: ${reason}\n` : ''}Check two things in the shortcut:\n1. The boxes are in the same order as step 2. Nothing in the message is red. If Maps URL is red, drag Get Maps URL above Send Message.\n2. The name is ${SHORTCUT_NAME}`);
   };
   const answer = async (gotIt: boolean) => {
     setStage('idle');
