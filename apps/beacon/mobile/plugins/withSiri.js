@@ -17,6 +17,32 @@ struct StartBeaconIntent: AppIntent {
   }
 }
 
+// The last step of the person's own shortcut. Their text already went out, so Beacon must not text again.
+struct TextSentIntent: AppIntent {
+  static let title: LocalizedStringResource = "Text Sent, Open Beacon"
+  static let description = IntentDescription("Use this last, after Send Message. Opens Beacon to record and post, without texting again.")
+  static let openAppWhenRun: Bool = true
+
+  @MainActor
+  func perform() async throws -> some IntentResult {
+    UserDefaults.standard.set(Date().timeIntervalSince1970 * 1000, forKey: "beaconTextSent")
+    return .result()
+  }
+}
+
+// Gives the shortcut the phone numbers saved in Beacon, so there is only one list to keep.
+struct GetPeopleIntent: AppIntent {
+  static let title: LocalizedStringResource = "Get My Beacon People"
+  static let description = IntentDescription("Gives the phone numbers of the people in Beacon, to use as Recipients in Send Message.")
+  static let openAppWhenRun: Bool = false
+
+  func perform() async throws -> some IntentResult & ReturnsValue<[String]> {
+    let saved = UserDefaults.standard.string(forKey: "beaconPeople") ?? ""
+    UserDefaults.standard.set(Date().timeIntervalSince1970 * 1000, forKey: "beaconPeopleUsed")
+    return .result(value: saved.split(separator: ",").map(String.init))
+  }
+}
+
 struct BeaconShortcuts: AppShortcutsProvider {
   static var appShortcuts: [AppShortcut] {
     AppShortcut(
@@ -41,4 +67,4 @@ struct BeaconShortcuts: AppShortcutsProvider {
 const withSiri = (config) =>
   IOSConfig.XcodeProjectFile.withBuildSourceFile(config, { filePath: 'BeaconSiri.swift', contents, overwrite: true });
 
-module.exports = createRunOncePlugin(withSiri, 'beacon-siri', '1.0.0');
+module.exports = createRunOncePlugin(withSiri, 'beacon-siri', '1.1.0');

@@ -20,7 +20,7 @@ export function NoTap({ people, on, onSave, onBack, inSetup }: {
   const strong = (words: string) => <Words style={{ fontFamily: font.bold }}>{words}</Words>;
   const steps = [
     <>Tap {strong('Open Shortcuts')} below. If you see {strong('Describe a shortcut')}, don't type in it. Tap {strong('Edit')} at the top.</>,
-    <>Tap {strong('Add Action')} or the search bar. Add these, in this order: {strong('Get Current Location')}, {strong('Get Maps URL')}, {strong('Send Message')}, {strong('Start Beacon')}.</>,
+    <>Tap {strong('Add Action')} or the search bar. Add these, in this order: {strong('Get Current Location')}, {strong('Get Maps URL')}, {strong('Send Message')}, {strong('Text Sent, Open Beacon')}.</>,
     <>In Send Message, tap the message box. Pick {strong('Shortcut Input')}, type {strong('I need help. I am here:')} and then pick {strong('Maps URL')}.</>,
     <>Tap {strong('Recipients')} and add {people.length ? strong(joinNames(people)) : 'your people'}. If someone has two numbers, pick one.</>,
     <>Tap the small arrow on Send Message. Turn {strong('Show Compose Sheet')} off. Older iPhones call it Show When Run. If this is on, Messages keeps opening.</>,
@@ -73,6 +73,7 @@ export function NoTap({ people, on, onSave, onBack, inSetup }: {
         {stage === 'check' ? (
           <>
             <Words>Look in Messages. Did the test text go out without you tapping Send?</Words>
+            {people.length > 0 && <Words style={{ color: t.muted }}>Beacon has {joinNames(people)}. If the text went to anyone else, add them to Beacon too, so you can call them during an alert.</Words>}
             <Button label="Yes, it went out" color={amber} ink={forest} onPress={() => answer(true)} />
             <Button label="No" height={48} outline={t.outline} onPress={() => answer(false)} />
           </>

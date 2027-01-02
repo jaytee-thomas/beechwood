@@ -10,7 +10,7 @@ export type Place = { latitude: number; longitude: number; accuracyMeters: numbe
 //   unknown: the phone can't say (Android never does)
 //   auto: it went out with no tap, through the Beacon server or the Shortcuts app
 //   unavailable: this device can't open a text (an iPad without texting, for example)
-export type TextResult = 'opening' | 'sent' | 'cancelled' | 'unknown' | 'unavailable' | 'auto';
+export type TextResult = 'opening' | 'sent' | 'cancelled' | 'unknown' | 'unavailable' | 'auto' | 'own';
 // why: the reason Messages opened instead of the text going out by itself (iPhone only).
 export type WhyMessages = 'not set up' | 'did not run' | 'no answer';
 // stopped: the person stopped the recording.
@@ -135,7 +135,7 @@ export const TEST_TEXT =
 
 /** A text that already went out stays "sent", even if a second one is closed without sending. */
 export function mergeResult(before: TextResult, latest: TextResult): TextResult {
-  return before === 'sent' || before === 'auto' ? before : latest;
+  return before === 'sent' || before === 'auto' || before === 'own' ? before : latest;
 }
 
 /** Whole seconds left, worked out from the clock so a slow phone can't stretch the countdown. */

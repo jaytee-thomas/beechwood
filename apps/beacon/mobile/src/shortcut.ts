@@ -9,7 +9,7 @@ export const canUseShortcut = Platform.OS === 'ios';
 let finishNow: ((result: ShortcutResult) => void) | null = null;
 let endedAt = 0;
 /**
- * The shortcut's last step is Start Beacon. If Beacon ran the shortcut itself, that step is not a new
+ * The shortcut's last step opens Beacon. If Beacon ran the shortcut itself, that step is not a new
  * alert. It proves the text before it went through. Returns false when the person really asked to start.
  */
 export function isOurOwnStart(): boolean {

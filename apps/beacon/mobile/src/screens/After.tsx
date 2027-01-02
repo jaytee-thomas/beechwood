@@ -24,6 +24,7 @@ const STATUS: Record<TextResult, { title: string; more: string }> = {
   unknown: { title: 'Did your text go out?', more: 'Check your messages, or call someone now.' },
   cancelled: { title: 'Your text was not sent', more: 'Open it again, or call someone now.' },
   auto: { title: 'Your alert went out', more: 'Beacon texted your people for you. No answer? Call someone now.' },
+  own: { title: 'Your alert went out', more: 'Your shortcut sent its text. No answer? Call someone now.' },
   unavailable: { title: 'This device could not open a text', more: 'Call someone now.' },
 };
 
@@ -89,7 +90,7 @@ export function After({ people, alert, outlets, words, record, onPosted, onText,
           <Button label="No, go to the home screen" outline={t.outline} onPress={() => onSafe(false)} />
         </Panel>
       )}
-      {alert.why && alert.result !== 'auto' && !finding && (
+      {alert.why && alert.result !== 'auto' && alert.result !== 'own' && !finding && (
         <Words style={{ color: t.problem, paddingHorizontal: 8 }}>Why Messages opened: {WHY[alert.why]} Fix it from the home screen after this alert.</Words>
       )}
       {finding && <Button label="Open my text now" color={amber} ink={forest} onPress={onHurry} />}

@@ -43,6 +43,7 @@ test('the text is honest about where the location came from', () => {
 
 test('a sent text is never downgraded, and an unsent one is never called sent', () => {
   assert.equal(mergeResult('sent', 'cancelled'), 'sent');
+  assert.equal(mergeResult('own', 'cancelled'), 'own');
   assert.equal(mergeResult('cancelled', 'unknown'), 'unknown');
   assert.equal(mergeResult('opening', 'cancelled'), 'cancelled');
 });

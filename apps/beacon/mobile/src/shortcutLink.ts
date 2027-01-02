@@ -3,7 +3,10 @@
 export const SHORTCUT_NAME = "I'm in trouble";
 // The first version only passed on Beacon's words. Anyone who made it can keep it.
 export const OLD_SHORTCUT = 'Beacon Alert';
-export type SavedShortcut = { name: string; phones: string[] };
+// follows: the shortcut asks Beacon who to text, so it always has the same people.
+export type SavedShortcut = { name: string; phones: string[]; follows?: boolean };
+/** The people in Beacon that the shortcut won't text. */
+export const missingFrom = <T extends { phone: string }>(s: SavedShortcut, people: T[]): T[] => (s.follows ? [] : people.filter((p) => !s.phones.includes(p.phone)));
 export type ShortcutResult = 'sent' | 'failed' | 'lost';
 
 /** Runs a shortcut with the words as its input, then comes back to Beacon and says how it went. */
