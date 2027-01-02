@@ -131,7 +131,11 @@ final class Locator: NSObject, CLLocationManagerDelegate {
 
   // Made on the main thread, because that is where the phone sends the answers.
   static func find(seconds: Double) async -> Spot? {
-    await Locator().search(seconds: seconds)
+    let locator = Locator()
+    let spot = await locator.search(seconds: seconds)
+    // The phone does not hold on to the locator, so Beacon has to, until the search is over.
+    withExtendedLifetime(locator) {}
+    return spot
   }
 
   private func search(seconds: Double) async -> Spot? {

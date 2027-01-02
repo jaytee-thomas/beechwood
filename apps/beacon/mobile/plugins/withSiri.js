@@ -3,7 +3,7 @@
 const { IOSConfig, createRunOncePlugin, withEntitlementsPlist, withInfoPlist } = require('expo/config-plugins');
 
 const contents = `import AppIntents
-import BeaconTexts
+internal import BeaconTexts
 import Foundation
 
 // "Hey Siri, tell Beacon I'm in trouble". The texts go out first, even from a locked phone. Then Beacon opens to record.
