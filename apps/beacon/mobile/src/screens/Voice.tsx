@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { amber, font, forest, useTheme } from '../theme';
+import { SAY } from './AutoText';
 import { Button, LinkButton, Panel, Switcher, Title, Words } from '../ui';
 
-const STEPS = ['Open the Settings app, then tap Action Button.', 'Swipe to Shortcut and tap Choose a Shortcut.', 'Pick Beacon, then Start Beacon.'];
+const STEPS = ['Open the Settings app, then tap Action Button.', 'Swipe to Shortcut and tap Choose a Shortcut.', 'Pick Beacon, then I\u2019m in trouble.'];
 
 export function Voice({ autoStart, sendsItself, onNoTap, onSave, onBack }: { autoStart: boolean; sendsItself: boolean; onNoTap: (() => void) | null; onSave: (on: boolean) => Promise<boolean>; onBack: () => void }) {
   const t = useTheme();
@@ -20,8 +21,8 @@ export function Voice({ autoStart, sendsItself, onNoTap, onSave, onBack }: { aut
       </View>
       {onNoTap && (
         <Panel style={{ gap: 10, borderWidth: 2, borderColor: amber }}>
-          <Words accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 22, lineHeight: 28 }}>"Hey Siri, I'm in trouble"</Words>
-          <Words style={{ color: t.muted }}>No buttons. Made to text your location first, even while your phone is locked. Then Beacon opens and records.</Words>
+          <Words accessibilityRole="header" style={{ fontFamily: font.bold, fontSize: 22, lineHeight: 28 }}>"{SAY}"</Words>
+          <Words style={{ color: t.muted }}>No buttons. Made to text your location first, even while your phone is locked. Then Beacon opens and records. Tap below to allow it.</Words>
           <Button label="Set it up" color={amber} ink={forest} onPress={onNoTap} />
         </Panel>
       )}
@@ -35,13 +36,13 @@ export function Voice({ autoStart, sendsItself, onNoTap, onSave, onBack }: { aut
               <Words style={{ flex: 1 }}>{s}</Words>
             </View>
           ))}
-          <Words style={{ color: t.muted }}>If your phone is locked, it has to see your face first. Apple does not let any app skip that.</Words>
+          <Words style={{ color: t.muted }}>Made to text first, even while your phone is locked. Then your phone has to see your face, so Beacon can open and record.</Words>
         </Panel>
       )}
       <Panel style={{ gap: 6 }}>
-        <Words style={{ fontFamily: font.bold, fontSize: 22, lineHeight: 28 }}>{siri ? '"Hey Siri, use Beacon to send my location"' : '"Hey Google, open Beacon"'}</Words>
+        <Words style={{ fontFamily: font.bold, fontSize: 22, lineHeight: 28 }}>{siri ? '"Hey Siri, start Beacon"' : '"Hey Google, open Beacon"'}</Words>
         <Words style={{ color: t.muted }}>
-          {siri ? 'Starts the countdown. "Hey Siri, start Beacon" works too. A locked phone has to see your face first, before anything is sent.' : 'Opens Beacon. Turn on the switch below to start the countdown too. A locked phone may ask you to unlock it first.'}
+          {siri ? 'Starts the countdown, so you can still cancel. A locked phone has to see your face first, before anything is sent.' : 'Opens Beacon. Turn on the switch below to start the countdown too. A locked phone may ask you to unlock it first.'}
         </Words>
       </Panel>
       <Panel style={{ paddingVertical: 4 }}>

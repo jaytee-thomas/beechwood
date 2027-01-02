@@ -48,7 +48,6 @@ export async function loadShortcut(): Promise<SavedShortcut | null> {
   const saved = await read<SavedShortcut | string[]>(SHORTCUT);
   return Array.isArray(saved) ? { name: OLD_SHORTCUT, phones: saved } : saved;
 }
-export const saveShortcut = (s: SavedShortcut | null) => AsyncStorage.setItem(SHORTCUT, JSON.stringify(s));
 
 // Which clips already left the phone, so a restart doesn't send them twice.
 type SentClips = { startedAt: number; keys: string[] };

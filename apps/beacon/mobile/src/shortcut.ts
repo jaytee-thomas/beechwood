@@ -2,13 +2,12 @@
 // in Apple's Shortcuts app. Apple explains these links at
 // support.apple.com/guide/shortcuts/use-x-callback-url-apdcd7f20a6f/ios
 import { AppState, Linking, Platform } from 'react-native';
-import { SHORTCUT_NAMES, STOPPED, readReason, readReturn, shortcutLink, type ShortcutResult } from './shortcutLink';
+import { readReturn, shortcutLink, type ShortcutResult } from './shortcutLink';
 
 export const canUseShortcut = Platform.OS === 'ios';
 
 let finishNow: ((result: ShortcutResult) => void) | null = null;
 let endedAt = 0;
-let reason = '';
 /**
  * The shortcut's last step opens Beacon. If Beacon ran the shortcut itself, that step is not a new
  * alert. It proves the text before it went through. Returns false when the person really asked to start.
@@ -27,7 +26,6 @@ export function isOurOwnStart(): boolean {
  */
 export function runShortcut(name: string, words: string): Promise<ShortcutResult> {
   const id = String(Date.now());
-  reason = '';
   return new Promise((resolve) => {
     let left = false;
     let back: ReturnType<typeof setTimeout> | undefined;
@@ -44,9 +42,7 @@ export function runShortcut(name: string, words: string): Promise<ShortcutResult
     finishNow = finish;
     const url = Linking.addEventListener('url', (e) => {
       const result = readReturn(e.url, id);
-      if (!result) return;
-      reason = readReason(e.url);
-      finish(result);
+      if (result) finish(result);
     });
     const state = AppState.addEventListener('change', (now) => {
       clearTimeout(back);
@@ -61,20 +57,3 @@ export function runShortcut(name: string, words: string): Promise<ShortcutResult
     );
   });
 }
-
-/** Runs the test, trying each way the name may be spelled. Says which one worked, or why none did. */
-export async function testShortcut(words: string): Promise<{ result: ShortcutResult; name: string; reason: string }> {
-  const reasons: string[] = [];
-  for (const name of SHORTCUT_NAMES) {
-    const result = await runShortcut(name, words);
-    if (result !== 'failed') return { result, name, reason: '' };
-    reasons.push(reason);
-    if (reason === STOPPED) break; // the person said no, so don't keep asking
-    await new Promise((go) => setTimeout(go, 800)); // let Beacon come all the way back first
-  }
-  // Every wrong name gets the same answer. A different one comes from the shortcut itself, so show that.
-  const odd = reasons.find((r) => r && reasons.filter((x) => x === r).length === 1);
-  return { result: 'failed', name: SHORTCUT_NAMES[0], reason: odd ?? reasons[0] };
-}
-
-export const openNewShortcut = () => Linking.openURL('shortcuts://create-shortcut').then(() => true, () => false);

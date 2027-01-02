@@ -9,8 +9,8 @@ import { Button, LinkButton, Panel, Title, Words } from '../ui';
 const HELP = 'support@beechwood.ai';
 const PARTS: [string, string][] = [
   ['What we collect', 'Nothing. Beacon has no account, no ads and no tracking. Beechwood has no copy of anything you put in it.'],
-  ['What stays on your phone', 'Your name, phone number, notes, people, settings, locations and recordings. Keys for connected accounts stay in your phone\'s locked storage.'],
-  ['Where you are', 'Beacon uses your exact location while it is open, to show it to you and put it in your alerts. Your phone\'s map service, from Apple or Google, turns it into a street address.'],
+  ['What stays on your phone', 'Your name, phone number, notes, people, settings, locations and recordings. If you pick someone from your contacts, Beacon keeps only that name and number. Keys for connected accounts stay in your phone\'s locked storage.'],
+  ['Where you are', 'Beacon uses your exact location while it is open, or when you ask Siri to tell your people, to show it to you and put it in your alerts. Your phone\'s map service, from Apple or Google, turns it into a street address.'],
   ['Who gets an alert', 'Only the people and places you choose. An alert can hold your name, phone number, notes, the time and your exact location. New locations follow while the alert is on. A public post has your location too, unless you turn that off.'],
   ['Sound and video', 'Recording happens only during an alert, and the screen says so. Clips are saved on this phone. If you connect Discord or Telegram and leave "Send clips while recording" on, clips go there too.'],
   ['Other companies', 'Texts go through your phone company. Connected accounts, social apps and email follow their own privacy rules, and they keep what you send them. We can\'t delete it for you.'],

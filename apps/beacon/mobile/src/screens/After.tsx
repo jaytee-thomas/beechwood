@@ -14,6 +14,7 @@ import { VideoRecorder, type VideoState } from '../VideoRecorder';
 
 // Say only what we really know. Android never tells an app whether a text was sent.
 const WHY = {
+  refused: 'Your iPhone did not let Beacon text by itself this time.',
   'not set up': 'Texts without the Send button are not set up yet.',
   'did not run': 'Your shortcut did not run. Check its name, and that nothing in it is red.',
   'no answer': 'Your shortcut stopped before it finished. Check that Show Compose Sheet is off.',

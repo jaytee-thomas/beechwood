@@ -68,7 +68,7 @@ export function Home({ people, outlets, record, access, onAlert, onPeople, onOut
       {ready && onNoTap && !sendsItself && (
         <Panel style={{ gap: 10, borderWidth: 2, borderColor: amber }}>
           <Words accessibilityRole="header" style={{ fontFamily: font.heavy, fontSize: 19 }}>Your text still waits for you to tap Send</Words>
-          <Words>Set up one shortcut. Then your text goes out by itself, and you can start it with "Hey Siri, I'm in trouble".</Words>
+          <Words>Tap Allow for each person. Then your text goes out by itself, and you can start it with your voice.</Words>
           <Button label="Set it up" color={amber} ink={forest} onPress={onNoTap} />
         </Panel>
       )}
@@ -101,7 +101,7 @@ export function Home({ people, outlets, record, access, onAlert, onPeople, onOut
             {people.length > 8 && <Words style={{ fontFamily: font.bold, alignSelf: 'center' }}>and {people.length - 7} more</Words>}
           </View>
           {notInShortcut.length > 0 && (
-            <Words style={{ color: t.problem, fontSize: 15, lineHeight: 21 }}>Your shortcut may not text {joinNames(notInShortcut)}. Add them to it, then test it again.</Words>
+            <Words style={{ color: t.problem, fontSize: 15, lineHeight: 21 }}>Beacon can't text {joinNames(notInShortcut)} by itself yet.</Words>
           )}
           {onNoTap && sendsItself && (
             <View style={styles.row}>

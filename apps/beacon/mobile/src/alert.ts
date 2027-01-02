@@ -12,7 +12,7 @@ export type Place = { latitude: number; longitude: number; accuracyMeters: numbe
 //   unavailable: this device can't open a text (an iPad without texting, for example)
 export type TextResult = 'opening' | 'sent' | 'cancelled' | 'unknown' | 'unavailable' | 'auto' | 'own';
 // why: the reason Messages opened instead of the text going out by itself (iPhone only).
-export type WhyMessages = 'not set up' | 'did not run' | 'no answer';
+export type WhyMessages = 'not set up' | 'did not run' | 'no answer' | 'refused';
 // stopped: the person stopped the recording.
 // auto: how each connected account is doing.
 // reached: what happened to each person's text, by phone number.

@@ -14,7 +14,8 @@ import { Connect } from './src/screens/Connect';
 import { Countdown } from './src/screens/Countdown';
 import { Helplines } from './src/screens/Helplines';
 import { Home } from './src/screens/Home';
-import { NoTap } from './src/screens/NoTap';
+import { AutoText } from './src/screens/AutoText';
+import { allowedTexts, askToText, forgetSiri, keepPlaceForSiri, lastSiriSend, prepareSiri, sendDirect } from './src/direct';
 import { Numbers } from './src/screens/Numbers';
 import { Outlets } from './src/screens/Outlets';
 import { People } from './src/screens/People';
@@ -29,7 +30,7 @@ import { canUseShortcut, isOurOwnStart, runShortcut } from './src/shortcut';
 import { OLD_SHORTCUT, missingFrom, type SavedShortcut } from './src/shortcutLink';
 import { startSound, stopSound } from './src/sound';
 import { Voice } from './src/screens/Voice';
-import { eraseSettings, loadAlert, loadAutoStart, loadMe, loadSetupDone, loadShortcut, saveMe, saveSetupDone, saveShortcut, loadOutlets, loadPeople, loadRecord, saveAlert, saveAutoStart, saveOutlets, savePeople, saveRecord } from './src/storage';
+import { eraseSettings, loadAlert, loadAutoStart, loadMe, loadSetupDone, loadShortcut, saveMe, saveSetupDone, loadOutlets, loadPeople, loadRecord, saveAlert, saveAutoStart, saveOutlets, savePeople, saveRecord } from './src/storage';
 import { sendClips } from './src/upload';
 import { useTheme } from './src/theme';
 import { addConnection, loadConnections, removeConnection } from './src/vault';
@@ -53,6 +54,8 @@ export default function App() {
   const meNow = useRef<Me>(NO_ME);
   const [shortcut, setShortcut] = useState<SavedShortcut | null>(null);
   const shortcutNow = useRef<SavedShortcut | null>(null);
+  // The phone numbers Beacon may text by itself.
+  const [allowed, setAllowed] = useState<string[]>([]);
   const [setupDone, setSetupDone] = useState(true);
   const [step, setStep] = useState(0); // 0 means setup isn't open
   const [connections, setConnections] = useState<Connection[]>([]);
@@ -89,6 +92,7 @@ export default function App() {
       if (alertNow.current) logPlace(alertNow.current.startedAt, next);
       if (best === bestPlace.current) return;
       bestPlace.current = best;
+      keepPlaceForSiri(best);
       setPlace(currentPlace());
       tellThemWeMoved.current();
       // Look up the street address again after moving, but not too often.
@@ -196,7 +200,12 @@ export default function App() {
     else setScreen('people');
   };
   useEffect(() => (loaded ? onVoiceStart(() => startByVoice.current()) : undefined), [loaded]);
-  useEffect(() => { if (loaded) sharePeople(people.map((p) => p.phone)); }, [loaded, people]);
+  useEffect(() => {
+    if (!loaded) return;
+    sharePeople(people.map((p) => p.phone));
+    allowedTexts(people.map((p) => p.phone)).then(setAllowed);
+  }, [loaded, people]);
+  useEffect(() => { if (loaded) prepareSiri(me); }, [loaded, me]);
   // Started from the person's own shortcut. Their text is already out, so record and post with no countdown.
   const startAfterText = useRef(() => {});
   startAfterText.current = async () => {
@@ -254,7 +263,8 @@ export default function App() {
     // The server texts, calls and emails with no tap. Messages opens only for anyone it couldn't reach.
     const texter = connectionsNow.current.find((c) => c.kind === 'texts');
     const mine = shortcutNow.current;
-    let waiting = !sent ? people : mine && !usedOurPeople() ? missingFrom(mine, people) : [];
+    const bySiri = sent ? lastSiriSend(2 * 60_000) : null;
+    let waiting = !sent ? people : bySiri ? people.filter((p) => !bySiri.to.includes(p.phone)) : mine && !usedOurPeople() ? missingFrom(mine, people) : [];
     if (texter && !sent && !current.reached) {
       const answer = await sendAll(texter.values, {
         people: people.map((p) => p.phone), emails: outletsNow.current.emails.map((e) => e.address), subject: 'I need help',
@@ -263,13 +273,19 @@ export default function App() {
       waiting = people.filter((p) => !answer?.texts.some((x) => x.ok && x.phone === p.phone));
       if (answer) noteServer(current.startedAt, texter, answer);
     }
-    // Next best: the person's own shortcut, which also needs no tap.
+    // Beacon texts everyone it may text, with no tap. Checked again now, because it can be changed in Settings.
+    const may = sent ? [] : await allowedTexts(waiting.map((p) => p.phone));
+    if (may.length) {
+      const went = await sendDirect(words, may);
+      waiting = waiting.filter((p) => went[p.phone] !== 'sent');
+    }
+    // Next best: a shortcut made with an earlier version, which also needs no tap.
     let why: ActiveAlert['why'];
     if (waiting.length && canUseShortcut && !sent) {
       const saved = shortcutNow.current;
       const went = saved ? await runShortcut(saved.name, words) : null;
       if (saved && went === 'sent') waiting = usedOurPeople() ? [] : missingFrom(saved, waiting);
-      else why = !went ? 'not set up' : went === 'failed' ? 'did not run' : 'no answer';
+      else why = !went ? may.length ? 'refused' : 'not set up' : went === 'failed' ? 'did not run' : 'no answer';
       if (waiting.length && alertNow.current?.startedAt === current.startedAt) await setAlert({ ...alertNow.current, why });
     }
     const result = waiting.length ? await openText(waiting, words) : sent ? 'own' : 'auto';
@@ -279,11 +295,10 @@ export default function App() {
     }
   };
 
-  const keepShortcut = async (name: string | null) => {
-    const next = name ? { name, phones: people.map((p) => p.phone), follows: usedOurPeople() } : null;
-    shortcutNow.current = next;
-    setShortcut(next);
-    return saveShortcut(next).then(() => true, () => false);
+  const askForTexts = async () => {
+    const { allowed: now, problem } = await askToText(people.map((p) => p.phone));
+    setAllowed(now);
+    return problem;
   };
 
   /** Shows who was reached, and keeps checking for a minute until each text is delivered. */
@@ -431,6 +446,7 @@ export default function App() {
       for (const c of connectionsNow.current) await removeConnection(c.id);
       removeAllSaved();
       await eraseSettings();
+      forgetSiri();
     } catch {
       return false;
     }
@@ -520,7 +536,8 @@ export default function App() {
   if (!loaded || (!fontsReady && !fontProblem)) return <View style={{ flex: 1, backgroundColor: t.ground }} />;
 
   const byServer = connections.some((c) => c.kind === 'texts');
-  const sendsItself = byServer || !!shortcut;
+  const notAllowed = people.filter((p) => !allowed.includes(p.phone));
+  const sendsItself = byServer || !!shortcut || (people.length > 0 && !notAllowed.length);
   const rest = canUseShortcut ? step - 1 : step; // the steps after the iPhone-only one
   const accountNames = connections.filter((c) => c.kind !== 'texts').map((c) => c.name);
   const clipsTo = connections.filter(takesClips).map((c) => c.name).join(' and ');
@@ -539,14 +556,14 @@ export default function App() {
           <Steps step={step} of={STEPS} next={step === STEPS ? 'Done' : step === 3 && !people.length ? null : 'Next'} onNext={nextStep} onBack={() => (step === 2 && people.length ? setStep(0) : setStep(step - 1))}>
             {step === 2 ? <You me={me} onSave={keepMe} onBack={() => {}} inSetup />
               : step === 3 ? <People people={people} sendsItself={sendsItself} onSave={keepPeople} onBack={() => {}} inSetup />
-              : canUseShortcut && step === 4 ? <NoTap people={people} on={!!shortcut && shortcut.name !== OLD_SHORTCUT} onSave={keepShortcut} onBack={() => {}} inSetup />
+              : canUseShortcut && step === 4 ? <AutoText people={people} allowed={allowed} onAsk={askForTexts} onBack={() => {}} inSetup />
               : rest === 4 ? <Numbers settings={outlets} onSave={keepOutlets} onBack={() => {}} inSetup />
               : rest === 5 ? <Connect connections={connections} onAdd={keepConnection} onRemove={dropConnection} people={people} me={me} onBack={() => {}} inSetup />
               : rest === 6 ? <Outlets settings={outlets} onSave={keepOutlets} onBack={() => {}} inSetup />
-              : <Ready people={people} connected={accountNames} clipsTo={clipsTo} byServer={byServer} byShortcut={!!shortcut} outlets={outlets} record={record} access={access} words={wordsToPost(false)} />}
+              : <Ready people={people} connected={accountNames} clipsTo={clipsTo} byServer={byServer} byShortcut={sendsItself && !byServer} outlets={outlets} record={record} access={access} words={wordsToPost(false)} />}
           </Steps>
         ) : screen === 'noTap' ? (
-          <NoTap people={people} on={!!shortcut && shortcut.name !== OLD_SHORTCUT} onSave={keepShortcut} onBack={() => setScreen('home')} />
+          <AutoText people={people} allowed={allowed} onAsk={askForTexts} onBack={() => setScreen('home')} />
         ) : screen === 'privacy' ? (
           <Privacy onErase={eraseAll} onBack={() => setScreen('home')} />
         ) : screen === 'numbers' ? (
@@ -574,7 +591,7 @@ export default function App() {
         ) : (
           <Home
             onPrivacy={() => setScreen('privacy')}
-            people={people} outlets={outletNames(outlets)} record={record} access={access} place={place} connected={connections.map((c) => c.name)} sendsItself={sendsItself} onNoTap={canUseShortcut ? () => setScreen('noTap') : null} notInShortcut={shortcut && !byServer ? missingFrom(shortcut, people) : []} onConnect={() => setScreen('connect')} numbers={outlets.numbers.map((n) => n.name)} onNumbers={() => setScreen('numbers')} onYou={() => setScreen('you')} onSetup={setupDone ? null : () => setStep(2)} onHelplines={() => setScreen('helplines')} onAlert={startCountdown} onPeople={() => setScreen('people')} onOutlets={() => setScreen('outlets')} onRecording={() => setScreen('recording')} onVoice={() => setScreen('voice')}
+            people={people} outlets={outletNames(outlets)} record={record} access={access} place={place} connected={connections.map((c) => c.name)} sendsItself={sendsItself} onNoTap={canUseShortcut ? () => setScreen('noTap') : null} notInShortcut={allowed.length ? notAllowed : []} onConnect={() => setScreen('connect')} numbers={outlets.numbers.map((n) => n.name)} onNumbers={() => setScreen('numbers')} onYou={() => setScreen('you')} onSetup={setupDone ? null : () => setStep(2)} onHelplines={() => setScreen('helplines')} onAlert={startCountdown} onPeople={() => setScreen('people')} onOutlets={() => setScreen('outlets')} onRecording={() => setScreen('recording')} onVoice={() => setScreen('voice')}
             onLocation={async () => setAccess(await turnOnLocation(access))}
           />
         )}
