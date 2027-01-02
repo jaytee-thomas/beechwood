@@ -82,6 +82,7 @@ export function NoTap({ people, on, onSave, onBack, inSetup }: {
         ) : (
           <>
             <Words>Tell your people first. They get a real text with your location that starts by saying it is only a test. If your iPhone asks, tap {strong('Always Allow')}.</Words>
+            {stage === 'running' && <Words style={{ color: t.muted }}>Looking for your shortcut. The screen may switch back and forth a few times.</Words>}
             <Button label={stage === 'running' ? 'Testing' : 'Send the test'} color={amber} ink={forest} onPress={() => { if (stage === 'idle') test(); }} />
           </>
         )}

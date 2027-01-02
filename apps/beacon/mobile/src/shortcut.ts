@@ -2,7 +2,7 @@
 // in Apple's Shortcuts app. Apple explains these links at
 // support.apple.com/guide/shortcuts/use-x-callback-url-apdcd7f20a6f/ios
 import { AppState, Linking, Platform } from 'react-native';
-import { SHORTCUT_NAMES, readReason, readReturn, shortcutLink, type ShortcutResult } from './shortcutLink';
+import { SHORTCUT_NAMES, STOPPED, readReason, readReturn, shortcutLink, type ShortcutResult } from './shortcutLink';
 
 export const canUseShortcut = Platform.OS === 'ios';
 
@@ -69,6 +69,7 @@ export async function testShortcut(words: string): Promise<{ result: ShortcutRes
     const result = await runShortcut(name, words);
     if (result !== 'failed') return { result, name, reason: '' };
     why ||= reason;
+    if (reason === STOPPED) break; // the person said no, so don't keep asking
     await new Promise((go) => setTimeout(go, 800)); // let Beacon come all the way back first
   }
   return { result: 'failed', name: SHORTCUT_NAMES[0], reason: why };

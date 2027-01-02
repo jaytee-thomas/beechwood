@@ -1,8 +1,9 @@
 // The links between Beacon and Apple's Shortcuts app. No phone features in here, so it can be tested.
 // Siri runs a shortcut when you say its name, so the name is what you would say.
 export const SHORTCUT_NAME = "I'm in trouble";
-// iPhones often type a curly apostrophe, which Shortcuts may see as a different name.
-export const SHORTCUT_NAMES = [SHORTCUT_NAME, 'I\u2019m in trouble'];
+// The name has to match letter for letter, and iPhones like to add capitals and curly apostrophes.
+export const SHORTCUT_NAMES = [SHORTCUT_NAME, "I'm In Trouble", "I'm in Trouble"].flatMap((n) => [n, n.replace("'", '\u2019')]);
+export const STOPPED = 'You stopped it.';
 // The first version only passed on Beacon's words. Anyone who made it can keep it.
 export const OLD_SHORTCUT = 'Beacon Alert';
 // follows: the shortcut asks Beacon who to text, so it always has the same people.
@@ -14,7 +15,7 @@ export type ShortcutResult = 'sent' | 'failed' | 'lost';
 /** Runs a shortcut with the words as its input, then comes back to Beacon and says how it went. */
 export function shortcutLink(name: string, words: string, id: string): string {
   const back = (how: 'sent' | 'failed') => encodeURIComponent(`beacon://texts-${how}?id=${id}`);
-  return `shortcuts://x-callback-url/run-shortcut?name=${encodeURIComponent(name)}&input=text&text=${encodeURIComponent(words)}&x-success=${back('sent')}&x-cancel=${back('failed')}&x-error=${back('failed')}`;
+  return `shortcuts://x-callback-url/run-shortcut?name=${encodeURIComponent(name)}&input=text&text=${encodeURIComponent(words)}&x-success=${back('sent')}&x-cancel=${back('failed')}${encodeURIComponent(`&errorMessage=${encodeURIComponent(STOPPED)}`)}&x-error=${back('failed')}`;
 }
 
 /** Reads the link that brought us back. Anything that isn't the answer to this exact request is ignored. */
